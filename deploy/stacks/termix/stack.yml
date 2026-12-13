@@ -3,7 +3,7 @@
 # Everything else here is hand-maintained and survives a re-render.
 services:
   termix:
-    image: zot.safehomelan.com/termix:26.11.2
+    image: zot.safehomelan.com/termix:26.12.1
     environment:
       PORT: '8080'
     ports:
