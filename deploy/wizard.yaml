@@ -109,8 +109,8 @@ services:
   service: dozzle
   image: zot.safehomelan.com/dozzle:v11.4.0
   repo: dozzle
-  version: v11.4.3
-  source: docker.io/amir20/dozzle:v11.4.3
+  version: v11.6.3
+  source: docker.io/amir20/dozzle:v11.6.3
   ports:
   - host: 8083
     container: 8080
@@ -219,7 +219,7 @@ services:
   service: langlearn
   image: zot.safehomelan.com/langlearn:1.0-noentrust2006
   repo: langlearn
-  version: '1.0-noentrust2006'
+  version: 1.0-noentrust2006
   source: docker.io/mightywomble/langlearn:1.0
   ports:
   - host: 8199

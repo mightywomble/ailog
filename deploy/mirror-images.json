@@ -55,7 +55,7 @@
     },
     {
       "name": "dozzle",
-      "source": "docker.io/amir20/dozzle:v11.4.3"
+      "source": "docker.io/amir20/dozzle:v11.6.3"
     },
     {
       "name": "vikunja",
