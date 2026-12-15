@@ -39,7 +39,7 @@
     },
     {
       "name": "anythingllm",
-      "source": "docker.io/mintplexlabs/anythingllm:1.20.0"
+      "source": "docker.io/mintplexlabs/anythingllm:1.21.0"
     },
     {
       "name": "langlearn",
