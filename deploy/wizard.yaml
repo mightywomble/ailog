@@ -76,8 +76,8 @@ services:
   service: anythingllm
   image: zot.safehomelan.com/anythingllm:1.18.0
   repo: anythingllm
-  version: 1.20.0
-  source: docker.io/mintplexlabs/anythingllm:1.20.0
+  version: 1.21.0
+  source: docker.io/mintplexlabs/anythingllm:1.21.0
   ports:
   - host: 3005
     container: 3001
