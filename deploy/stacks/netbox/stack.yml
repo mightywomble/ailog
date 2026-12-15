@@ -35,8 +35,8 @@ services:
     image: zot.safehomelan.com/netbox:v4.7.5-5.1.1
     user: "netbox:root"
     environment:
-      ALLOWED_HOSTS: "cmdb.safehomelan.com 100.109.38.8"
-      CSRF_TRUSTED_ORIGINS: "https://cmdb.safehomelan.com"
+      ALLOWED_HOSTS: "cmdb.safehomelan.com netbox.safehomelan.com 100.109.38.8"
+      CSRF_TRUSTED_ORIGINS: "https://cmdb.safehomelan.com,https://netbox.safehomelan.com"
       DB_HOST: "postgres"
       DB_NAME: "netbox"
       DB_USER: "netbox"
@@ -124,7 +124,7 @@ services:
     image: zot.safehomelan.com/netbox:v4.7.5-5.1.1
     user: "netbox:root"
     environment:
-      ALLOWED_HOSTS: "cmdb.safehomelan.com"
+      ALLOWED_HOSTS: "cmdb.safehomelan.com netbox.safehomelan.com"
       DB_HOST: "postgres"
       DB_NAME: "netbox"
       DB_USER: "netbox"
