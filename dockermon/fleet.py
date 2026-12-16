@@ -247,6 +247,38 @@ def request_plans(names) -> None:
         _warm_thread.start()
 
 
+def display_tag(container: dict) -> str:
+    """The version a row can show, from a container's image reference.
+
+    A swarm task deployed by digest reports ``repo:tag@sha256:...``, and cutting
+    on the last colon then yields the digest - which is 71 characters of nothing
+    a person wants in a 264px column.  The tag in front of the ``@`` is the
+    version; when there is none, the digest is shortened to something that still
+    identifies the image.
+    """
+    tag = (container or {}).get('image_tag') or ''
+    image = (container or {}).get('image') or ''
+    if not tag.startswith('sha256:'):
+        return tag
+    ref = image.split('@', 1)[0]
+    tail = ref.rsplit('/', 1)[-1]
+    if ':' in tail:
+        return tail.rsplit(':', 1)[1]
+    return tag[:15]
+
+
+def bare_name(stack: str, service: str) -> str:
+    """``patchmon_server`` -> ``server``: the swarm prefixes the stack name.
+
+    ``wizard.yaml`` names the service, the swarm names it ``<stack>_<service>``,
+    and comparing the two strings directly is how no row was ever selectable.
+    """
+    service = service or ''
+    if stack and stack != '(standalone)' and service.startswith(stack + '_'):
+        return service[len(stack) + 1:]
+    return service
+
+
 def build_rows(apps, estate: dict, plan_rows: dict, master: dict | None = None):
     """Join running services with the estate's intent, one row per service."""
     rows = []
@@ -276,11 +308,14 @@ def build_rows(apps, estate: dict, plan_rows: dict, master: dict | None = None):
         }
         for service in app.get('services') or []:
             containers = service.get('containers') or []
+            full_name = service.get('name') or ''
+            name = bare_name(stack, full_name)
             # Only the estate's own service moves when a stack is bumped; the
             # siblings ride along with the deploy, so they are shown but not
             # offered as separate updates.
             primary = bool(intent) and (not base['estate_service']
-                                        or service.get('name') == base['estate_service'])
+                                        or name == base['estate_service']
+                                        or full_name == base['estate_service'])
             needs = None
             if base['managed'] and base['supported'] and primary:
                 if base['up_to_date'] is None and not base['plan_error']:
@@ -288,11 +323,12 @@ def build_rows(apps, estate: dict, plan_rows: dict, master: dict | None = None):
                 else:
                     needs = not bool(base['up_to_date'])
             rows.append({
-                'key': f"{stack}/{service.get('name')}",
+                'key': f'{stack}/{name}',
                 'stack': stack,
-                'service': service.get('name'),
+                'service': name,
+                'service_full': full_name,
                 'image': (containers[0].get('image') if containers else '') or '',
-                'image_tag': (containers[0].get('image_tag') if containers else '') or '',
+                'image_tag': display_tag(containers[0]) if containers else '',
                 'running': service.get('running_count') or 0,
                 'total': service.get('container_count') or 0,
                 'cpu_pct': service.get('cpu_pct') or 0,
