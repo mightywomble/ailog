@@ -35,9 +35,9 @@ services:
   kind: build
   release: manual
   service: ailog
-  image: zot.safehomelan.com/ailog:v3.29.7
+  image: zot.safehomelan.com/ailog:v3.29.8
   repo: ailog
-  version: v3.29.7
+  version: v3.29.8
   source: ''
   ports:
   - host: 5001
