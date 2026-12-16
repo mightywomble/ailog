@@ -192,3 +192,38 @@ def test_the_panel_route_returns_what_the_page_reads(client, monkeypatch):
     assert row['diff'] == []                    # ...so there is nothing to preview
     assert body['app_spark']['metamcp']['cpu'] == [1.0, 2.0]
     assert body['plans_pending'] == ['metamcp']
+
+
+def test_a_swarm_prefixed_service_name_still_matches_the_estate():
+    """The swarm calls it ``patchmon_server``; wizard.yaml calls it ``server``.
+
+    Comparing those two strings directly is how every row came back
+    ``primary: false`` - the panel looked right and offered nothing.
+    """
+    service = _service('patchmon_server')
+    apps = [_app('patchmon', [service])]
+    intent = {'patchmon': {'name': 'patchmon', 'kind': 'mirror', 'version': '2.1.8',
+                           'service': 'server', 'action': 'bump', 'supported': True,
+                           'image': 'zot.safehomelan.com/patchmon:2.1.8',
+                           'drift': '', 'managed': True}}
+    plan = {'patchmon': {'name': 'patchmon', 'target': '2.1.9', 'up_to_date': False}}
+
+    row = fleet.build_rows(apps, intent, plan)[0]
+    assert row['primary'] is True
+    assert row['needs_update'] is True
+    assert row['service'] == 'server'            # what the row displays
+    assert row['service_full'] == 'patchmon_server'
+    assert row['key'] == 'patchmon/server'
+
+
+def test_a_digest_pinned_task_shows_its_tag_not_the_digest():
+    """``repo:tag@sha256:…`` is how a swarm task reports a digest-pinned image."""
+    assert fleet.display_tag({
+        'image': 'zot.safehomelan.com/redis:7-alpine@sha256:ec1c2d3',
+        'image_tag': 'sha256:ec1c2d3'}) == '7-alpine'
+    # nothing to recover: a shortened digest is still an identifier
+    short = fleet.display_tag({'image': 'zot.safehomelan.com/x@sha256:' + 'a' * 64,
+                               'image_tag': 'sha256:' + 'a' * 64})
+    assert short == 'sha256:aaaaaaaa'          # 15 chars: short id, not a wall
+    assert fleet.display_tag({'image': 'zot.safehomelan.com/x:1.2.3',
+                              'image_tag': '1.2.3'}) == '1.2.3'
