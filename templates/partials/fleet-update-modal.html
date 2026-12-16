@@ -1,0 +1,82 @@
+<!-- Updating part of the fleet, which is a pipeline and not a click.
+     Left: what is going to move (one row per service, with the version it moves
+     to and where that version came from). Right: what is happening (the steps,
+     then the CI run's own log). The split stays put while the job runs, because
+     watching a bar fill tells you nothing about why a merge is stuck.
+
+     Opened by static/js/fleet-panel.js; it fills every node below. The static
+     content is the "planning" state so the dialog is never blank. -->
+<div id="fleetUpdateModal" class="app-modal hidden">
+    <div class="app-modal-panel fleet-modal-panel">
+        <div class="app-modal-head">
+            <div class="app-modal-title">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-amber-300">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M12 3v10m0 0l-3-3m3 3l3-3M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+                </svg>
+                <div class="min-w-0">
+                    <span id="fleetModalTitle">Update fleet services</span>
+                    <span id="fleetModalSub" class="app-modal-sub">Reading the estate…</span>
+                </div>
+            </div>
+            <button id="fleetModalClose" type="button" class="app-modal-close" data-modal-close>Close</button>
+        </div>
+
+        <div id="fleetBusy" class="fleet-busy" hidden></div>
+
+        <div class="fleet-modal-body">
+            <div class="fleet-modal-left">
+                <div id="fleetPlanList" class="fleet-plan-list" aria-live="polite">
+                    <div class="fleet-empty">Reading the estate…</div>
+                </div>
+                <div class="fleet-progress">
+                    <div class="fleet-progress-bar" role="progressbar" aria-valuemin="0"
+                         aria-valuemax="100" aria-valuenow="0" id="fleetProgress">
+                        <div id="fleetProgressFill"></div>
+                    </div>
+                    <div class="fleet-progress-meta">
+                        <span id="fleetPhase">planning</span>
+                        <span id="fleetElapsed" class="fleet-elapsed"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fleet-modal-right">
+                <details class="fleet-fold" id="fleetDiffFold" open>
+                    <summary>What the commit will change
+                        <span id="fleetDiffCount" class="fleet-count"></span>
+                    </summary>
+                    <div id="fleetDiffBody" class="fleet-fold-body">
+                        <p class="fleet-note">Reading the plan…</p>
+                    </div>
+                </details>
+
+                <details class="fleet-fold" id="fleetStepsFold" open>
+                    <summary>Progress
+                        <span id="fleetStepsCount" class="fleet-count"></span>
+                    </summary>
+                    <div class="fleet-fold-body">
+                        <div id="fleetSteps" class="fleet-steps"></div>
+                    </div>
+                </details>
+
+                <details class="fleet-fold" id="fleetLogFold">
+                    <summary>Log
+                        <span id="fleetLogCount" class="fleet-count"></span>
+                    </summary>
+                    <div class="fleet-fold-body">
+                        <pre id="fleetLog" class="fleet-log"></pre>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+        <div class="fleet-modal-foot">
+            <span id="fleetModalStatus" class="fleet-status"></span>
+            <span class="spacer"></span>
+            <a id="fleetActionsLink" class="fleet-btn" href="#" target="_blank" rel="noopener" hidden>Actions ↗</a>
+            <button id="fleetModalAgain" class="fleet-btn" type="button" hidden>Re-check</button>
+            <button id="fleetModalStart" class="fleet-btn is-primary" type="button" disabled>Update</button>
+        </div>
+    </div>
+</div>

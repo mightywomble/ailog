@@ -1,0 +1,62 @@
+<!-- The homepage's right-hand column: the fleet, as it is running now.
+     Same width as the hosts sidebar on the left, because the two are the frame
+     around the middle pane. Rows are *services* (the swarm's unit) with the
+     live CPU/RAM/net of their containers, and one checkbox per service that the
+     estate can actually move. The dialog (partials/fleet-update-modal.html)
+     does the update; this panel only decides what is selected.
+
+     Rendered by static/js/fleet-panel.js from GET /api/docker/fleet-panel. The
+     static markup here is the loading state. -->
+<aside id="fleet-sidebar" class="fleet-sidebar glass-container" aria-label="Fleet">
+    <div class="fleet-head">
+        <div class="fleet-title-row">
+            <h2 class="fleet-title">Fleet</h2>
+            <span id="fleet-mode" class="fleet-badge" hidden></span>
+            <button id="fleet-refresh" class="fleet-icon-btn" type="button"
+                    title="Re-scan the swarm and the upstream tags" aria-label="Refresh fleet">⟳</button>
+        </div>
+        <p id="fleet-sub" class="fleet-sub">Reading the swarm…</p>
+        <div class="fleet-seg" role="group" aria-label="Which services to list">
+            <button type="button" data-fleet-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-fleet-filter="updates" aria-pressed="false">
+                <span>Needs updates</span>
+                <span id="fleet-count" class="fleet-count" hidden>0</span>
+            </button>
+        </div>
+        <div id="fleet-totals" class="fleet-totals" hidden></div>
+        <!-- network is a per-node fact, not a per-service one: the fold is the
+             honest place for it, and it is closed until someone wants it. -->
+        <details id="fleet-nodes-fold" class="fleet-fold" hidden>
+            <summary>Nodes <span id="fleet-nodes-count" class="fleet-count"></span></summary>
+            <div id="fleet-nodes" class="fleet-fold-body fleet-nodes"></div>
+        </details>
+    </div>
+
+    <!-- aria-live is off on purpose: this list is replaced on every poll, and a
+         screen reader should not read the fleet out again every ten seconds.
+         The counts in the header are what changes and what is announced. -->
+    <div id="fleet-list" class="fleet-list" role="list" aria-live="off" aria-busy="true">
+        <div class="fleet-empty">Reading the swarm…</div>
+    </div>
+
+    <div class="fleet-foot">
+        <label class="fleet-select-all">
+            <input type="checkbox" id="fleet-select-all">
+            <span id="fleet-select-all-label">Select all updatable</span>
+        </label>
+        <button id="fleet-update-btn" class="fleet-update-btn" type="button" disabled>
+            Update 0 selected
+        </button>
+        <div class="fleet-foot-meta">
+            <span id="fleet-stamp" class="fleet-stamp">—</span>
+            <a href="/docker" title="Containers, images and the Docker page">Docker</a>
+            <a href="/estate" title="What the estate intends, and the drift">Estate</a>
+        </div>
+    </div>
+</aside>
+
+<!-- Phone: the panel is a screen of its own (3rd tab). fleet-panel.js moves the
+     panel's head/list/foot into this slot instead of duplicating the markup. -->
+<section id="mobile-fleet-view" class="mobile-fleet hidden" aria-label="Fleet">
+    <div id="fleet-mobile-slot" class="mobile-fleet-slot"></div>
+</section>

@@ -1099,6 +1099,74 @@ def api_swarm_refresh(host_key):
     return api_swarm(host_key)
 
 
+@docker_bp.route('/api/docker/fleet-panel')
+def api_fleet_panel():
+    """Every running service in the swarm, joined to the estate's update intent.
+
+    One request for the homepage's right-hand panel: container CPU/RAM/net (from
+    the same cached cluster view the Docker page uses), the app sparkline
+    history, and - per stack - what the estate would bump it to.
+    """
+    from . import fleet as dfleet
+
+    key = dfleet.manager_key()
+    if not key:
+        return jsonify({'success': False, 'error': 'no Docker host is reachable', 'rows': []})
+    try:
+        info, transport, client = _transport_for(key)
+    except DockerRequestError as exc:
+        return _error(exc)
+    try:
+        snap = host_snapshot(key)
+    except DockerRequestError as exc:
+        return _error(exc)
+
+    is_swarm = bool((snap.get('stats') or {}).get('swarm'))
+    try:
+        view = (dswarm.cluster(key, info, master_snap=snap, transport=transport, client=client)
+                if is_swarm else dswarm.single_host(key, info, snap))
+    except Exception as exc:                      # noqa: BLE001 - shown in the panel
+        return _error(exc)
+
+    apps = view.get('apps') or []
+    estate = dfleet.estate_index()
+    names = [app.get('name') for app in apps if app.get('name') in estate]
+    plan_rows = dfleet.plans(names)
+    dfleet.request_plans([name for name in names if name not in plan_rows])
+
+    rows = dfleet.build_rows(apps, estate, plan_rows, view.get('master'))
+    return jsonify({
+        'success': True,
+        'host_key': key,
+        'swarm': bool(view.get('swarm')),
+        'generated': view.get('generated'),
+        'server_time': time.time(),
+        'rows': rows,
+        'nodes': [
+            {k: node.get(k) for k in ('id', 'hostname', 'role', 'state', 'online',
+                                      'metrics', 'spark', 'container_count', 'error')}
+            for node in view.get('nodes') or []
+        ],
+        'totals': view.get('totals') or {},
+        'app_spark': view.get('app_spark') or {},
+        'estate_error': dfleet.estate_error(),
+        'partial': view.get('partial'),
+        'errors': view.get('errors') or [],
+        'plans_pending': [name for name in names if name not in plan_rows],
+    })
+
+
+@docker_bp.route('/api/docker/fleet-panel/refresh', methods=['POST'])
+def api_fleet_panel_refresh():
+    from . import fleet as dfleet
+
+    key = dfleet.manager_key()
+    if key:
+        dswarm.clear(key)
+    dfleet.estate_index(force=True)
+    return api_fleet_panel()
+
+
 # --------------------------------------------------------------------------
 # stack updates (swarm: the stack is the unit, the version is the choice)
 # --------------------------------------------------------------------------
