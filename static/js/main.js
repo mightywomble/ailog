@@ -18,6 +18,7 @@ import './swarm-update.js';      // swarm: stack updates, versions to choose, mi
 import './swarm-containers.js';  // swarm: what this node is running - RAM, CPU, net
 import './activity.js';       // what the app is doing right now (progress strip)
 import './fleet-panel.js';        // homepage fleet column: live services + the update dialog
+import './netdata-pane.js';       // homepage right column: per-node health + anomaly rate
 import './shell.js';              // responsive shell: drawer, tab bar, view state
 import './command-palette.js';    // ⌘K fast path over views/hosts/actions
 import './overview.js';           // dashboard overview cards

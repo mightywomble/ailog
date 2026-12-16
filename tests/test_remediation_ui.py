@@ -217,11 +217,9 @@ def test_the_report_list_links_stay_inside_the_dialog():
     assert 'target="_blank"' not in body.split('{% for r in reports %}')[1]
 
 
-def test_the_dashboard_and_the_analyser_open_the_report_dialog():
-    overview = _read(JS, 'overview.js')
-    assert 'window.openReportModal(link.dataset.ovReport)' in overview
-    assert 'data-ov-report=' in overview
-
+def test_the_analyser_opens_the_report_dialog():
+    # The dashboard's recent-reports pane was retired (reports have their own
+    # page); the analyser still finishes by opening the report in the dialog.
     core = _read(JS, 'app-core.js')
     assert 'window.openReportModal(id)' in core
     assert '?embed=1' in core, 'the analyser link must point at the embedded report'

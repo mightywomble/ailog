@@ -177,7 +177,7 @@ def test_server_timestamps_are_read_as_utc():
 
 def test_offline_rows_escape_server_strings():
     js = JS.read_text()
-    block = js[js.index('function renderOffline'):js.index('function renderAlerts')]
+    block = js[js.index('function renderOffline'):js.index('function renderDockerUpdates')]
     for value in ('s.name', 's.host_key', 's.ip', 's.error'):
         assert f'esc({value}' in block, value
 
@@ -192,9 +192,9 @@ def test_the_card_styles_use_semantic_tokens_only():
 
 
 def test_the_glass_bento_still_fills_its_rows():
-    """Four cards, three tracks: 2 + 1, then 1 + 2 — no ragged gap."""
+    """Three cards, three tracks: 2 + 1, then a full-width third — no ragged gap."""
     css = (CSS / 'interfaces.css').read_text()
     glass = css[css.index('[data-ui="glass"] #overview-cards {'):css.index('[data-ui="glass"] .app-modal-panel')]
     assert 'grid-template-columns: repeat(3' in glass
     assert '[data-ui="glass"] #overview-cards > .ov-card:first-child { grid-column: span 2; }' in glass
-    assert '[data-ui="glass"] #overview-cards > .ov-card:nth-child(4) { grid-column: span 2; }' in glass
+    assert '[data-ui="glass"] #overview-cards > .ov-card:nth-child(3) { grid-column: span 3; }' in glass

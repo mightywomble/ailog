@@ -453,17 +453,15 @@ def test_netdata_blueprint_and_poller_are_registered():
     assert 'poll_netdata_alerts' in app_py
 
 
-def test_dashboard_card_is_anomaly_first_and_links_to_the_fleet_page():
-    js = _js('overview.js')
-    css = open(os.path.join(ROOT, 'static', 'css', 'ui.css')).read()
+def test_the_sidebar_pane_is_anomaly_first_and_links_to_the_fleet_page():
+    js = _js('netdata-pane.js')
     assert '/api/netdata/fleet?window=120&points=30' in js
-    assert 'function renderNetdata()' in js
-    assert 'sort((a, b) => (b.anomaly_rate || 0)' in js
-    assert 'Not reachable' in js
+    assert 'sort((a, b) => num(b.anomaly_rate) - num(a.anomaly_rate)' in js
     assert '/netdata' in js
-    assert '.ov-nd-anom' in css
-    # The dashboard must not turn a missing configuration into a red error box.
+    # A missing configuration is a deliberate state, not a red error box.
     assert '/not configured/i.test(message)' in js
+    # and it must not be the overview's job any more
+    assert 'renderNetdata' not in _js('overview.js')
 
 
 def test_settings_has_a_netdata_navigation_entry_and_live_status():

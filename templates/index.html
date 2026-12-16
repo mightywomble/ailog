@@ -358,27 +358,25 @@
                     </div>
                 </div>
             </div>
-            <!-- Fleet overview: cards fed by /api/metrics/servers, /api/alerts/events, /api/reports -->
-            <section id="overview-cards" aria-label="Fleet overview" style="margin-top:4px;"></section>
+            <!-- The middle column is the Docker pane: what the swarm is running,
+                 what is behind, and the one button that moves it. It is first
+                 because it is the question this page exists to answer. -->
+            {% include "partials/fleet-pane.html" %}
 
-            <!-- Fleet stat strip: the counts app-core already maintains -->
-            <div class="termix-panel p-3">
-                <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <div class="min-w-0">
-                        <h1 class="text-base font-semibold termix-text">Instance</h1>
-                        <p class="text-xs termix-muted mt-0.5">Select a host in the sidebar, or press
-                            <kbd class="cmdk-foot-kbd" data-palette-hint>⌘K</kbd> to jump anywhere.</p>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <div class="termix-chip" id="dashboard-db-status">Database: unknown</div>
-                        <div class="ov-stat"><span>Servers</span><strong id="dashboard-total-hosts">-</strong></div>
-                        <div class="ov-stat"><span>Schedules</span><strong id="dashboard-total-schedules">-</strong></div>
-                        <div class="ov-stat"><span>Selected</span><strong id="dashboard-selected-host">(none)</strong></div>
-                    </div>
-                </div>
-            </div>
+            <!-- Host-health cards, below the pane: the fleet at a glance and
+                 anything that needs a look. Alerts, recent reports and the
+                 instance strip are gone - the first two live on their own pages
+                 and the strip said what the pane and the sidebar already say. -->
+            <section id="overview-cards" aria-label="Fleet overview"></section>
         </div>
-        {% include "partials/fleet-panel.html" %}
+
+        {% include "partials/netdata-pane.html" %}
+
+        <!-- Phone: the Docker pane is a screen of its own (3rd tab).
+             fleet-panel.js moves the pane's head/list/foot into this slot. -->
+        <section id="mobile-fleet-view" class="mobile-fleet hidden" aria-label="Docker">
+            <div id="fleet-mobile-slot" class="mobile-fleet-slot"></div>
+        </section>
         <!-- Phone / unfolded Fold: the card-first screen. Every host is a tile
              whose >_ opens the SSH terminal full screen; tapping the tile body
              opens a slim detail sheet. Desktop never shows this view. -->
@@ -717,7 +715,7 @@
         </button>
         <button type="button" data-tab="fleet">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v9m8-4.5l-8 4.5-8-4.5"/></svg>
-            <span>Fleet</span>
+            <span>Docker</span>
         </button>
         <button type="button" data-tab="hosts">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>

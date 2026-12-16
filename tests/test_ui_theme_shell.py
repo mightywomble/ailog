@@ -215,14 +215,17 @@ def test_shell_js_wires_drawer_and_tab_bar():
     assert "window.ailogShell" in js
 
 
-def test_overview_shows_fleet_alerts_and_reports_only():
+def test_overview_shows_fleet_offline_and_docker_updates_only():
     js = (STATIC / "js" / "overview.js").read_text()
     assert 'data-ov="fleet"' in js
-    assert 'data-ov="alerts"' in js
-    assert 'data-ov="reports"' in js
-    # the per-host card was removed in favour of the fleet summary
-    assert 'data-ov="hosts"' not in js
-    assert "renderHosts" not in js
+    assert 'data-ov="offline"' in js
+    assert 'data-ov="docker-updates"' in js
+    # retired cards: per-host list, alerts, recent reports, the instance strip
+    # and the Netdata summary (it has its own pane now)
+    for gone in ('data-ov="hosts"', 'data-ov="alerts"', 'data-ov="reports"', 'data-ov="instance"'):
+        assert gone not in js, gone
+    for gone in ('renderHosts', 'renderAlerts', 'renderReports', 'renderNetdata'):
+        assert gone not in js, gone
 
 
 def test_overview_polls_the_aggregate_endpoint():

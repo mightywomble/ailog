@@ -128,9 +128,9 @@ def test_every_card_paints_when_the_payload_arrives(tmp_path):
     assert result['errors'] == [], result['errors']
     assert not result['skeleton'], 'a card was left on its skeleton'
     assert result['length'] > 2000
-    # fleet, offline, alerts, docker updates, reports - the cards that come
-    # from the aggregate. Netdata paints from its own poll.
-    assert result['cards'] == ['fleet', 'offline', 'alerts', 'docker-updates', 'reports']
+    # fleet, offline, docker updates - the cards that come from the aggregate.
+    # Netdata paints from its own poll, in the right-hand column.
+    assert result['cards'] == ['fleet', 'offline', 'docker-updates']
 
 
 def test_the_docker_card_renders_one_row_per_update(tmp_path):
