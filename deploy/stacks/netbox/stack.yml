@@ -32,7 +32,7 @@
 # NFS mount so the stack can reschedule to any node.
 services:
   netbox:
-    image: zot.safehomelan.com/netbox:v4.7.5-5.1.1
+    image: zot.safehomelan.com/netbox:v4.7.7
     user: "netbox:root"
     environment:
       ALLOWED_HOSTS: "cmdb.safehomelan.com netbox.safehomelan.com 100.109.38.8"

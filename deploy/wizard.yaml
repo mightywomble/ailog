@@ -387,7 +387,7 @@ services:
 - name: netbox
   kind: mirror
   repo: netbox
-  version: v4.7.5-5.1.1
+  version: v4.7.7
   service: netbox
   ports:
   - host: 8096
@@ -404,7 +404,7 @@ services:
   url: cmdb.safehomelan.com
   env: {}
   image: zot.safehomelan.com/netbox:v4.7.5-5.1.1
-  source: docker.io/netboxcommunity/netbox:v4.7.5-5.1.1
+  source: docker.io/netboxcommunity/netbox:v4.7.7
   env_count: 24
   companions:
   - netbox-worker
