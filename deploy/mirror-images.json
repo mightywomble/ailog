@@ -67,7 +67,7 @@
     },
     {
       "name": "freshrss",
-      "source": "docker.io/freshrss/freshrss:1.30.4"
+      "source": "docker.io/freshrss/freshrss:1.31.0"
     },
     {
       "name": "metamcp",
