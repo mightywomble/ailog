@@ -161,7 +161,7 @@ def test_starting_a_job_kicks_the_strip_instead_of_waiting_for_the_idle_poll():
     assert "document.addEventListener('ailog:activity'" in js
     overview = _read(STATIC, 'js', 'overview.js')
     block = overview[overview.index("mount.querySelector('[data-ov-check-all]')"):]
-    block = block[:block.index("mount.querySelector('[data-ov-open-reports]')")]
+    block = block[:block.index('/* Fetch the aggregate')]
     assert "new CustomEvent('ailog:activity')" in block
     # and the card still drops its ETag so the next poll is a full read
     assert 'etag = null;' in block

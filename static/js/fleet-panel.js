@@ -444,8 +444,11 @@
     };
 
     // --------------------------------------------------------------- panel in
-    // The homepage has three panes; the fleet is the third. It only exists while
-    // the dashboard is the visible view, because a log pane needs the width.
+    // The pane lives inside the dashboard's middle column, so it comes and goes
+    // with the dashboard by itself. A phone turns it into a whole screen: the
+    // three blocks (head, list, foot) are moved into #mobile-fleet-view, which
+    // keeps one poll, one selection and one set of listeners instead of two
+    // panes to keep in step.
     const dashboardVisible = () => {
         const view = el('dashboard-view');
         return Boolean(view) && !view.classList.contains('hidden');
@@ -453,26 +456,17 @@
 
     const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
 
-    const syncColumn = () => {
-        const on = dashboardVisible() && !isPhone();
-        document.body.classList.toggle('fleet-on', on);
-    };
-
-    // The panel's three blocks (head, list, foot) are the same nodes on a phone
-    // and on a desktop; only their parent changes. Moving them keeps one poll,
-    // one selection and one set of listeners instead of two panels to keep in
-    // step.
     const movePanel = (target) => {
         const node = target || el('fleet-mobile-slot');
         if (!node) return;
         ['fleet-head', 'fleet-list', 'fleet-foot'].forEach((cls) => {
-            const part = document.querySelector(`#fleet-sidebar .${cls}, #fleet-mobile-slot .${cls}`);
+            const part = document.querySelector(`#fleet-pane .${cls}, #fleet-mobile-slot .${cls}`);
             if (part && part.parentElement !== node) node.appendChild(part);
         });
     };
 
     const movePanelToSlot = () => movePanel(el('fleet-mobile-slot'));
-    const movePanelToAside = () => movePanel(el('fleet-sidebar'));
+    const movePanelToPane = () => movePanel(el('fleet-pane'));
 
     window.showFleet = () => {
         if (isPhone()) {
@@ -480,11 +474,9 @@
                 .forEach((id) => el(id)?.classList.add('hidden'));
             movePanelToSlot();
             el('mobile-fleet-view')?.classList.remove('hidden');
-            document.body.classList.remove('fleet-on');
         } else {
             el('mobile-fleet-view')?.classList.add('hidden');
-            syncColumn();
-            el('fleet-list')?.scrollTo({ top: 0 });
+            el('fleet-pane')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         load();
     };
@@ -1008,11 +1000,11 @@
 
     // ------------------------------------------------------------------- boot
     const init = () => {
-        const aside = el('fleet-sidebar');
-        if (!aside) return;
+        const pane = el('fleet-pane');
+        if (!pane) return;
 
-        aside.addEventListener('click', onClick);
-        aside.addEventListener('change', onPick);
+        pane.addEventListener('click', onClick);
+        pane.addEventListener('change', onPick);
         el('mobile-fleet-view')?.addEventListener('click', onClick);
         el('mobile-fleet-view')?.addEventListener('change', onPick);
 
@@ -1026,12 +1018,9 @@
             syncSelection();
         });
 
-        // The panel is a dashboard column; the shell hides the dashboard when a
-        // host is opened, and the column has to go with it.
+        // Any of the other views becoming visible means the phone's fleet
+        // screen is no longer the one being asked for.
         const observer = new MutationObserver(() => {
-            syncColumn();
-            // Any of the other views becoming visible means the phone's fleet
-            // screen is no longer the one being asked for.
             const view = el('mobile-fleet-view');
             if (!view || view.classList.contains('hidden')) return;
             const other = ['dashboard-view', 'mobile-hosts-view', 'mobile-logs-view',
@@ -1049,20 +1038,14 @@
 
         const layout = window.matchMedia('(max-width: 640px)');
         const onLayout = () => {
-            if (layout.matches) {
-                el('mobile-fleet-view')?.classList.add('hidden');
-                movePanelToSlot();
-            } else {
-                el('mobile-fleet-view')?.classList.add('hidden');
-                movePanelToAside();
-            }
-            syncColumn();
+            el('mobile-fleet-view')?.classList.add('hidden');
+            if (layout.matches) movePanelToSlot();
+            else movePanelToPane();
         };
         layout.addEventListener?.('change', onLayout);
         onLayout();
 
         wireModal();
-        syncColumn();
         load();
         schedule();
         // Coming back to the tab after a while: the numbers on screen are old.

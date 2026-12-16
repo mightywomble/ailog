@@ -114,8 +114,8 @@ def test_rows_put_the_updates_first():
 
 def test_the_homepage_has_the_panel_the_dialog_and_the_tab(client):
     body = client.get('/').data.decode()
-    for element_id in ('fleet-sidebar', 'fleet-list', 'fleet-update-btn', 'fleet-count',
-                       'fleet-select-all', 'mobile-fleet-view', 'fleet-mobile-slot',
+    for element_id in ('fleet-pane', 'fleet-list', 'fleet-update-btn', 'fleet-count',
+                       'mobile-fleet-view', 'fleet-mobile-slot',
                        'fleetUpdateModal', 'fleetPlanList', 'fleetSteps', 'fleetLog',
                        'fleetDiffBody', 'fleetBusy', 'fleetModalStart'):
         assert f'id="{element_id}"' in body, element_id
@@ -123,6 +123,17 @@ def test_the_homepage_has_the_panel_the_dialog_and_the_tab(client):
     assert '/static/css/fleet-panel.css' in body
     # the module is loaded once, from the single entry point
     assert "import './fleet-panel.js'" in open(os.path.join(STATIC, 'main.js')).read()
+    assert "import './netdata-pane.js'" in open(os.path.join(STATIC, 'main.js')).read()
+
+
+def test_the_removed_panes_are_really_gone(client):
+    """Alerts, recent reports and the instance strip have their own homes."""
+    body = client.get('/').data.decode()
+    assert 'id="overview-cards"' in body
+    assert 'id="netdata-sidebar"' in body
+    source = open(os.path.join(STATIC, 'overview.js')).read()
+    for gone in ('renderAlerts', 'renderReports', 'renderNetdata', 'loadNetdata'):
+        assert gone not in source, gone
 
 
 def test_the_panel_polls_the_join_and_never_touches_docker_itself():

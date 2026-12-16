@@ -1,7 +1,12 @@
-/* Overview cards — the dashboard's card vocabulary (Option C).
+/* Overview cards - the dashboard's host-health cards.
  *
- * One read-only aggregate feeds all three cards:
- *   GET /api/overview   fleet live stats + active/recent alerts + recent reports
+ * One read-only aggregate feeds them:
+ *   GET /api/overview   fleet live stats + what can be updated
+ *
+ * Alerts, recent reports and the Netdata card are not here any more: the first
+ * two have their own pages (/alerts, /reports) and the middle column belongs to
+ * the Docker pane, so Netdata moved to the right-hand column
+ * (static/js/netdata-pane.js).
  *
  * The server tags the response with an ETag, so an unchanged dashboard is a
  * 304 with no body; failures back off exponentially up to a minute.
@@ -162,53 +167,6 @@
           </div>`;
     }
 
-    function renderAlerts(data) {
-        const active = data?.active || [];
-        const events = (data?.events || []).slice(0, 4);
-        const rows = (active.length ? active : events).slice(0, 4).map((e) => {
-            const sev = (e.severity || 'warning').toLowerCase();
-            const label = e.rule_name || e.message || e.metric || 'alert';
-            return `<li class="ov-row">
-                <span class="ov-sev is-${esc(sev)}"></span>
-                <span class="ov-row-main">${esc(label)}</span>
-                <span class="ov-row-meta">${esc(e.host_label || e.host_key || '')}</span>
-              </li>`;
-        }).join('');
-
-        return `
-          <div class="ov-card" data-ov="alerts">
-            <div class="ov-card-head">
-              <h3>Alerts</h3>
-              <a href="/alerts" class="ov-link">Open</a>
-            </div>
-            ${active.length
-                ? `<div class="ov-big-number ov-bad">${active.length}<span>active</span></div>`
-                : '<div class="ov-big-number ov-good">0<span>active</span></div>'}
-            <ul class="ov-rows">${rows || '<li class="ov-row"><span class="ov-row-main ov-sub">Nothing firing.</span></li>'}</ul>
-          </div>`;
-    }
-
-    function renderReports(data) {
-        const reports = (data?.reports || []).slice(0, 4);
-        const rows = reports.map((r) => {
-            const verdict = (r.verdict || 'unknown').toLowerCase();
-            return `<li class="ov-row">
-                <span class="ov-verdict is-${esc(verdict)}">${esc(verdict)}</span>
-                <a class="ov-row-main" href="/reports/${esc(r.id)}?embed=1" data-ov-report="${esc(r.id)}">${esc(r.host_label || r.host_key)}</a>
-                <span class="ov-row-meta">${esc(timeAgo(r.created_at))}</span>
-              </li>`;
-        }).join('');
-
-        return `
-          <div class="ov-card" data-ov="reports">
-            <div class="ov-card-head">
-              <h3>Recent reports</h3>
-              <button type="button" class="ov-link" data-ov-open-reports>Open</button>
-            </div>
-            <ul class="ov-rows">${rows || '<li class="ov-row"><span class="ov-row-main ov-sub">No server reports yet.</span></li>'}</ul>
-          </div>`;
-    }
-
     /* Docker updates: "what can I actually update right now?".
      *
      * The estate has seventeen hosts and the answer used to live three clicks
@@ -307,70 +265,6 @@
           </div>`;
     }
 
-    /* Netdata fleet card: the same numbers as /netdata, compressed to the
-     * question a dashboard asks — "which machine is behaving unusually?".
-     * Cards are already anomaly-first; here we show the top few and let the
-     * full page carry the drill-down. */
-    function renderNetdata() {
-        const nd = window.__ovNetdata;
-        if (!nd) return '';
-        if (nd.error) {
-            return `
-              <div class="ov-card" data-ov="netdata">
-                <div class="ov-card-head">
-                  <h3>Netdata</h3>
-                  <a href="/netdata" class="ov-link">Open</a>
-                </div>
-                <p class="ov-sub">Not reachable: ${esc(nd.error)}</p>
-                <p class="ov-sub"><a class="ov-link" href="/">Check Settings → Netdata</a></p>
-              </div>`;
-        }
-        const nodes = nd.nodes || [];
-        const online = nodes.filter((n) => n.online !== false);
-        // Netdata's ML anomaly rate is a percentage of metrics behaving unusually;
-        // a few hundredths is normal background noise. At or above half a percent
-        // is worth putting on the dashboard.
-        const anomalies = nodes.filter((n) => Number(n.anomaly_rate || 0) >= 0.5);
-        const alerts = nodes.reduce((sum, n) => sum + (n.alerts?.warning || 0) + (n.alerts?.critical || 0), 0);
-        const quality = nd.quality || {};
-        const streamingIssues = (quality.unstable || []).length + (quality.not_streaming || []).length;
-        const top = [...nodes]
-            .sort((a, b) => (b.anomaly_rate || 0) - (a.anomaly_rate || 0)
-                || (b.cpu_percent || 0) - (a.cpu_percent || 0))
-            .slice(0, 4);
-        const rows = top.map((n) => {
-            const ar = Number(n.anomaly_rate || 0);
-            const cpu = Number(n.cpu_percent || 0);
-            const mem = Number(n.mem_percent || 0);
-            const cls = cpu >= 90 ? 'is-bad' : (cpu >= 75 ? 'is-warn' : '');
-            return `
-              <li class="ov-row ov-nd-row">
-                <span class="ov-sev ${ar > 0 ? 'is-warning' : ''}" title="${ar > 0 ? `ML anomaly ${ar.toFixed(2)}%` : 'No anomaly'}"></span>
-                <a class="ov-row-main" href="/netdata">${esc(n.name || n.hostname || 'node')}</a>
-                <span class="ov-nd-metrics ${cls}">
-                  <span title="CPU">CPU ${fmtPct(cpu)}</span>
-                  <span title="RAM">RAM ${fmtPct(mem)}</span>
-                  ${ar > 0 ? `<span class="ov-nd-anom" title="Netdata ML anomaly rate">ML ${ar.toFixed(2)}%</span>` : ''}
-                </span>
-              </li>`;
-        }).join('');
-
-        return `
-          <div class="ov-card" data-ov="netdata">
-            <div class="ov-card-head">
-              <h3>Netdata</h3>
-              <a href="/netdata" class="ov-link">Open fleet</a>
-            </div>
-            <div class="ov-nd-head">
-              <span class="ov-chip ${online.length === nodes.length ? 'is-ok' : 'is-warn'}">${online.length}/${nodes.length} online</span>
-              <span class="ov-chip ${anomalies.length ? 'is-warn' : 'is-ok'}">${anomalies.length} anomalous</span>
-              <span class="ov-chip ${alerts ? 'is-warn' : 'is-ok'}">${alerts} alert${alerts === 1 ? '' : 's'}</span>
-              <span class="ov-chip ${streamingIssues ? 'is-warn' : 'is-ok'}">${streamingIssues ? `${streamingIssues} streaming issue${streamingIssues === 1 ? '' : 's'}` : 'streaming ok'}</span>
-            </div>
-            <ul class="ov-rows ov-nd-rows">${rows || '<li class="ov-row"><span class="ov-row-main ov-sub">No nodes reported.</span></li>'}</ul>
-          </div>`;
-    }
-
     function renderError(what, err) {
         return `
           <div class="ov-card" data-ov="error">
@@ -381,9 +275,9 @@
 
     /* --------------------------------------------------------------- poll */
 
-    // The server aggregates all three cards into /api/overview and returns an
-    // ETag, so an unchanged dashboard answers 304 and costs no payload.
-    const result = { servers: null, alerts: null, reports: null, docker_updates: null };
+    // The server aggregates the cards into /api/overview and returns an ETag,
+    // so an unchanged dashboard answers 304 and costs no payload.
+    const result = { servers: null, docker_updates: null };
     let painted = false;
     let etag = null;
     let failures = 0;
@@ -410,29 +304,11 @@
             cards.push(renderOffline(list));
         }
 
-        if (result.alerts === null) cards.push(skeletonCard('Alerts'));
-        else cards.push(result.alerts.error ? renderError('Alerts', result.alerts.error) : renderAlerts(result.alerts.data));
-
         cards.push(renderDockerUpdates(result.docker_updates));
-
-        if (result.reports === null) cards.push(skeletonCard('Recent reports'));
-        else cards.push(result.reports.error ? renderError('Reports', result.reports.error) : renderReports(result.reports.data));
-
-        const netdataCard = renderNetdata();
-        if (netdataCard) cards.push(netdataCard);
 
         mount.innerHTML = cards.join('');
         mount.dataset.updated = new Date().toISOString();
         painted = true;
-
-        // A report is read next to the fleet it came from: open it in the dialog.
-        mount.querySelectorAll('[data-ov-report]').forEach((link) => {
-            link.addEventListener('click', (event) => {
-                if (typeof window.openReportModal !== 'function') return;   // href still works
-                event.preventDefault();
-                window.openReportModal(link.dataset.ovReport);
-            });
-        });
 
         // "10/16 online" is a question, so the chip is a button: it takes you to
         // the card that answers it and flashes it, without moving the layout.
@@ -507,46 +383,6 @@
             }
         });
 
-        mount.querySelector('[data-ov-open-reports]')?.addEventListener('click', () => {
-            if (typeof window.openReportsModal === 'function') window.openReportsModal(null, '');
-            else window.open('/reports', '_blank', 'noopener');
-        });
-    }
-
-    /* Netdata poll is slower than the overview: Netdata itself updates its ML
-     * anomaly rate on a one-minute roll, so five seconds would just re-render
-     * the same number. */
-    let netdataAt = 0;
-    const NETDATA_MS = 15000;
-
-    async function loadNetdata() {
-        if (Date.now() - netdataAt < NETDATA_MS) return false;
-        netdataAt = Date.now();
-        try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 5000);
-            let res;
-            try {
-                res = await fetch('/api/netdata/fleet?window=120&points=30',
-                    { headers: { Accept: 'application/json' }, signal: controller.signal });
-            } finally {
-                clearTimeout(timeout);
-            }
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok || body.success === false) {
-                const message = String(body.error || `${res.status}`);
-                // "not configured" is a deliberate state, not a dashboard error.
-                window.__ovNetdata = /not configured/i.test(message) ? null : { error: message };
-            } else {
-                window.__ovNetdata = {
-                    nodes: body.nodes || [],
-                    quality: body.quality || {},
-                };
-            }
-        } catch (error) {
-            window.__ovNetdata = { error: error.message || 'request failed' };
-        }
-        return true;
     }
 
     /* Fetch the aggregate. Returns false when the server said "not modified". */
@@ -570,8 +406,6 @@
         const payload = await res.json();
         const section = (value) => (value && value.error ? { error: value } : { data: value });
         result.servers = section(payload.servers);
-        result.alerts = section(payload.alerts);
-        result.reports = section(payload.reports);
         result.docker_updates = section(payload.docker_updates);
         return true;
     }
@@ -582,14 +416,9 @@
 
         try {
             if (!painted) {
-                result.servers = result.alerts = result.reports = result.docker_updates = null;
+                result.servers = result.docker_updates = null;
                 paint();
             }
-            // Netdata is decoration on this page: never let a slow parent delay
-            // the fleet/alerts/report cards. Its result repaints on its own.
-            loadNetdata().then((netdataChanged) => {
-                if (netdataChanged && dashboardVisible()) paint();
-            });
             const changed = await loadOverview();
             if (changed) {
                 failures = 0;
@@ -601,7 +430,7 @@
             failures += 1;
             nextDelay = Math.min(Math.round(POLL_MS * Math.pow(1.6, failures)), 60000);
             if (!painted) {
-                result.servers = result.alerts = result.reports = result.docker_updates = { error };
+                result.servers = result.docker_updates = { error };
                 paint();
             }
         } finally {

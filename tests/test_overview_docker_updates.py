@@ -305,7 +305,7 @@ def test_the_card_can_ask_for_a_fresh_scan():
 
 def test_update_rows_escape_what_the_registry_reports():
     js = JS.read_text()
-    block = js[js.index('function renderDockerUpdates'):js.index('function renderNetdata')]
+    block = js[js.index('function renderDockerUpdates'):js.index('function renderError')]
     for value in ('row.host', 'row.image', 'row.from', 'row.to'):
         assert f'esc({value}' in block, value
     # the estate/digest split must not put an unescaped value into a data attribute

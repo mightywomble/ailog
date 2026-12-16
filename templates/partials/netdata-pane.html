@@ -1,0 +1,30 @@
+<!-- Netdata, in the right-hand column, where the fleet used to be.
+     Same width as the hosts list on the left; a pane rather than a card
+     because the question it answers ("which machine is behaving unusually?")
+     is worth a permanent column, not a line on the dashboard.
+
+     Rendered by static/js/netdata-pane.js from GET /api/netdata/fleet: one row
+     per node with CPU, RAM, a sparkline of each and Netdata's own ML anomaly
+     rate, plus the fleet's online / alerting / streaming counts. The drill-down
+     stays on /netdata, which is one click away in the header. -->
+<aside id="netdata-sidebar" class="nd-pane glass-container" aria-label="Netdata">
+    <div class="nd-head">
+        <div class="fleet-title-row">
+            <h2 class="nd-title">Netdata</h2>
+            <span id="nd-stamp" class="nd-stamp">—</span>
+            <a href="/netdata" class="nd-open" title="The Netdata fleet page">Open ↗</a>
+            <button id="nd-refresh" class="fleet-icon-btn" type="button"
+                    title="Re-read the fleet from Netdata" aria-label="Refresh Netdata">⟳</button>
+        </div>
+        <div id="nd-chips" class="nd-chips"></div>
+    </div>
+
+    <div id="nd-nodes" class="nd-nodes" role="list" aria-busy="true">
+        <div class="fleet-empty">Reading Netdata…</div>
+    </div>
+
+    <div class="nd-foot">
+        <span id="nd-quality" class="nd-quality"></span>
+        <a href="/netdata" class="nd-link">Capacity, streaming and alerts →</a>
+    </div>
+</aside>
