@@ -1,0 +1,13 @@
+<!-- Server report history for the selected host, embedded like the Docker page -->
+<div id="reportsModal" class="app-modal hidden">
+  <div class="app-modal-panel app-modal-xl">
+    <div class="app-modal-head">
+      <div class="app-modal-title"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-sky-400"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 9.414V19a2 2 0 01-2 2z"/></svg>
+        <span id="reportsModalTitle" class="truncate">Reports</span>
+      </div>
+      <button id="reportsModalClose" type="button" class="app-modal-close" data-modal-close>Close</button>
+    </div>
+    <iframe id="reportsModalFrame" class="flex-1 w-full"
+            src="about:blank" referrerpolicy="no-referrer" title="Server reports"></iframe>
+  </div>
+</div>

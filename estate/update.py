@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import calendar
 import datetime
+import difflib
 import json
 import threading
 import time
@@ -292,6 +293,86 @@ def plan(name: str, version: str = '') -> dict:
     """What an update of ``name`` would do, without touching anything."""
     repo = Repo()
     repo.sync()
+    return plan_one(repo, name, version)
+
+
+def plan_many(items, sync: bool = True) -> dict:
+    """Plans for several services from *one* repo sync.
+
+    The fleet dialog opens on a selection, so N services must not cost N
+    fetches of the same branch.  Each row is planned independently and a
+    failure on one is reported on that row instead of taking the dialog down.
+    """
+    repo = Repo()
+    if sync:
+        repo.sync()
+    rows = []
+    for item in items or []:
+        name = str((item or {}).get('name') or '').strip()
+        version = str((item or {}).get('version') or '').strip()
+        if not name:
+            continue
+        try:
+            rows.append(plan_one(repo, name, version))
+        except Exception as exc:                  # noqa: BLE001 - one row, not the dialog
+            rows.append({'name': name, 'supported': False,
+                         'error': settings.redact(str(exc) or exc.__class__.__name__)})
+    return {'mode': settings.mode(), 'enabled': settings.enabled(),
+            'dry_run': settings.dry_run(), 'services': rows}
+
+
+def _unified(before: str, after: str, path: str, context: int = 2) -> str:
+    return '\n'.join(difflib.unified_diff(
+        before.splitlines(), after.splitlines(),
+        fromfile=f'a/{path}', tofile=f'b/{path}', lineterm='', n=context))
+
+
+def preview_diff(repo: Repo, entry: dict, target: str) -> list[dict]:
+    """The lines a bump would rewrite, per file, so the dialog can show them.
+
+    The interesting part of a version bump is two lines in two files, and the
+    person clicking Update should see exactly those before they commit to a
+    build.  ``render`` already returns the new text instead of writing it, so
+    the preview is the same code path the update uses, not a description of it.
+    """
+    if not target:
+        return []
+    name = entry.get('name') or ''
+    files = []
+    try:
+        before = repo.read('wizard.yaml')
+        after, _ = render.bump_intent(before, name, target)
+        text = _unified(before, after, 'wizard.yaml')
+        if text:
+            files.append({'path': 'wizard.yaml', 'diff': text})
+    except Exception:                          # noqa: BLE001 - a preview may fail alone
+        pass
+
+    stack_rel = f'stacks/{name}/stack.yml'
+    try:
+        before = repo.read(stack_rel)
+        image = render.image_ref(dict(entry, version=target), settings.registry())
+        after, changed = render.bump_image(before, render.service_of(entry), image)
+        if changed:
+            text = _unified(before, after, stack_rel)
+            if text:
+                files.append({'path': stack_rel, 'diff': text})
+    except Exception:                          # noqa: BLE001
+        pass
+
+    if entry.get('kind') == 'mirror' and render.mirror_entry(entry):
+        # A new JSON entry is one added block, not a two-line edit, and the
+        # shape of that block is decided at run time (perform_many rewrites the
+        # whole document).  Say what happens instead of faking a diff.
+        files.append({
+            'path': 'mirror-images.json',
+            'note': f'mirror.yml copies {target} into {settings.registry()} before the PR',
+        })
+    return files
+
+
+def plan_one(repo: Repo, name: str, version: str = '') -> dict:
+    """The body of :func:`plan`, against an already-synced checkout."""
     text = repo.read('wizard.yaml')
     doc = render.load_intent(text)
     entry = render.find_service(doc, name)
@@ -317,9 +398,16 @@ def plan(name: str, version: str = '') -> dict:
         'target': '',
         'files': ['wizard.yaml', stack_rel],
         'steps': [],
+        'diff': [],
     }
     if kind == 'build' and entry.get('release') != 'manual':
-        return _plan_build(repo, entry, out)
+        out = _plan_build(repo, entry, out)
+        out['diff'] = [{
+            'path': f'{app_dir(name)}/{BUILD_MARKER}',
+            'note': 'touched by the commit so build.yml and ship.yml see the app as changed; '
+                    'the new build-<n> is pinned back into wizard.yaml after it exists',
+        }]
+        return out
 
     if not out['supported']:
         if kind == 'build':
@@ -358,6 +446,7 @@ def plan(name: str, version: str = '') -> dict:
         f'open PR {settings.work_branch()} -> {settings.base_branch()} and merge it',
         f'wait for {SHIP_WF.split("/")[-1]} to deploy the stack (docker stack deploy)',
     ]
+    out['diff'] = preview_diff(repo, entry, out['target'])
     return out
 
 
@@ -567,6 +656,293 @@ def perform(name: str, sink: Sink, version: str = '') -> dict:
             'run': run.get('id'), 'sha': merged.get('sha') or ''}
 
 
+class ScaleSink(Sink):
+    """Map a run's own 0-100 progress into a slice of a bigger job.
+
+    A batch runs several of the existing single-service phases back to back;
+    without this the bar would fall back to zero every time a new phase began.
+    Progress is clamped upward, so the bar never goes backwards.
+    """
+
+    def __init__(self, inner: Sink, lo: float, hi: float):
+        self.inner = inner
+        self.lo = float(lo)
+        self.hi = float(hi)
+        self.seen = float(lo)
+
+    def step(self, label, ok=None, detail=''):
+        self.inner.step(label, ok, detail)
+
+    def log(self, text):
+        self.inner.log(text)
+
+    def progress(self, pct):
+        span = max(0.0, self.hi - self.lo)
+        value = self.lo + span * max(0.0, min(100.0, float(pct))) / 100.0
+        self.seen = max(self.seen, value)
+        self.inner.progress(self.seen)
+
+
+def _resolve_bump(repo: Repo, name: str, entry: dict, version: str) -> dict:
+    """current -> target for one bump, resolved against the fresh tree."""
+    source = entry.get('source') or ''
+    if not source:
+        raise EstateError(f'{name} has no upstream source in wizard.yaml')
+    current = str(entry.get('version') or '')
+    if version:
+        target = version
+    else:
+        newest = tags.newest_tag(source)
+        target = newest.get('best') or ''
+        if not target:
+            raise EstateError(f'{name}: no newer version tag could be resolved '
+                              f'({newest.get("error") or "no candidates"})')
+        if newest.get('up_to_date') or target == current:
+            return {'name': name, 'current': current, 'target': current, 'up_to_date': True}
+    if target == current:
+        return {'name': name, 'current': current, 'target': current, 'up_to_date': True}
+    return {'name': name, 'current': current, 'target': target, 'up_to_date': False}
+
+
+def _prune_registry(sink: Sink) -> dict:
+    """Delete the images nothing references any more (the update flow's last step).
+
+    ``registrygc.prune`` is two-sided on purpose: anything pinned in git, used
+    by a swarm service or running on a host is never deleted, so running it
+    right after a release only removes the version we just moved off.
+    """
+    from dockermon import registrygc          # local: dockermon imports estate.settings
+    sink.step('prune old images', detail='keeping everything still referenced')
+    try:
+        result = registrygc.prune()
+    except Exception as exc:                   # noqa: BLE001 - never fail a good update
+        sink.step('prune old images', ok=False, detail=settings.redact(str(exc)))
+        return {'error': settings.redact(str(exc))}
+    deleted = result.get('deleted') or []
+    failed = result.get('failed') or []
+    detail = f'{len(deleted)} manifest(s) removed'
+    if failed:
+        detail += f', {len(failed)} could not be removed'
+    sink.step('prune old images', ok=not failed, detail=detail)
+    for row in deleted[:20]:
+        sink.log(f"pruned {row.get('repo')}:{row.get('tag')} ({str(row.get('digest'))[:19]})")
+    return result
+
+
+def _ship(forge, sink: Sink, head_sha: str, title: str, body: str,
+          base: float, span: float) -> dict:
+    """PR -> wait for checks -> merge -> wait for ship.yml. Shared by batch runs."""
+    pr = forge.create_pr(title, head=settings.work_branch(),
+                         base=settings.base_branch(), body=body)
+    sink.step('pull request', ok=True, detail=f'#{pr.get("number")} {summary_title(pr)}')
+    sink.progress(base)
+    merged = _merge(forge, sink, pr)
+    sink.step('merged', ok=True, detail=f'PR #{pr["number"]}')
+    sink.progress(base + span * 0.12)
+    run = forge.find_run(SHIP_WF, sha=merged.get('sha') or '', timeout=PULL_TIMEOUT)
+    if run is None:
+        raise EstateError(f'the merge landed but {SHIP_WF.split("/")[-1]} did not start for '
+                          f'{(merged.get("sha") or "")[:8]} - check the run list in Gitea')
+    ok, status = _watch_run(forge, run, sink, base=base + span * 0.12, span=span * 0.88)
+    if not ok:
+        raise EstateError(f'the deploy run failed ({status}) - see the log above')
+    return {'pr': pr, 'merged': merged, 'run': run}
+
+
+def perform_many(items, sink: Sink) -> dict:
+    """Update several services from one click.
+
+    Version bumps all land in **one commit**, so one ``mirror.yml`` run and one
+    ``ship.yml`` run deploy the whole batch - which is also why a mixed
+    selection (bumps plus rebuilds) is sequenced rather than merged into a
+    single commit: a rebuild has to be built and smoke tested on the branch
+    before anything can be merged, so it runs after the bumps have shipped.
+    """
+    if not settings.enabled():
+        raise EstateError('the estate pipeline is disabled on this server '
+                          '(AILOG_ALLOW_ESTATE=off)')
+    items = [row for row in (items or []) if str((row or {}).get('name') or '').strip()]
+    if not items:
+        raise EstateError('nothing selected')
+
+    repo = Repo()
+    sink.progress(2)
+    sink.step('sync estate repo',
+              detail=f'{settings.owner()}/{settings.name()} @ {settings.work_branch()}')
+    head = repo.sync()
+    sink.step('sync estate repo', ok=True, detail=f'{(head or "")[:8]}')
+
+    doc = render.load_intent(repo.read('wizard.yaml'))
+    bumps, builds, results = [], [], []
+    for item in items:
+        name = str(item.get('name')).strip()
+        version = str(item.get('version') or '').strip()
+        entry = render.find_service(doc, name)
+        if entry is None:
+            raise EstateError(f'{name} is not in wizard.yaml')
+        problems = render.validate(entry)
+        if problems:
+            raise EstateError(f'{name}: ' + '; '.join(problems))
+        if (entry.get('kind') or '') == 'build':
+            if entry.get('release') == 'manual':
+                raise EstateError(f'{name} is built from source and pinned under a version '
+                                  f'tag by hand (release: manual) - bump it deliberately')
+            builds.append({'name': name, 'version': version})
+        else:
+            bumps.append(_resolve_bump(repo, name, entry, version))
+
+    if settings.dry_run():
+        sink.log('(dry run - AILOG_ALLOW_ESTATE is not "on")')
+        for row in bumps:
+            sink.log(f"would bump {row['name']}: {row['current']} -> {row['target']}")
+            results.append({**row, 'action': 'bump', 'dry_run': True})
+        for row in builds:
+            sink.log(f"would rebuild {row['name']} from source")
+            results.append({'name': row['name'], 'action': 'rebuild', 'dry_run': True})
+        sink.progress(100)
+        job = {'kind': 'batch', 'items': results, 'dry_run': True,
+               'up_to_date': all(r.get('up_to_date') for r in results) if results else False}
+        return job
+
+    out = {'kind': 'batch', 'items': results, 'pr': None, 'run': None,
+           'sha': '', 'pruned': None}
+
+    # ---- phase 1: every version bump in one commit -------------------------
+    changed = []
+    if bumps:
+        sink.step(f"commit {len(bumps)} service(s)",
+                  detail=', '.join(f"{r['name']} {r['current']}->{r['target']}"
+                                   for r in bumps))
+
+        def edit(repo: Repo):
+            live_text = repo.read('wizard.yaml')
+            files = {}
+            mirror_doc = None
+            for row in bumps:
+                live_entry = render.find_service(render.load_intent(live_text), row['name'])
+                if live_entry is None:
+                    raise Conflict(f"{row['name']} is no longer in wizard.yaml - re-plan it")
+                live_version = str(live_entry.get('version') or '')
+                if live_version and live_version != row['current']:
+                    raise Conflict(f"{row['name']} moved to {live_version} on the branch while "
+                                   f"this update was being prepared (was {row['current']}) - re-plan it")
+                if live_version and tags._version_key(live_version) >= tags._version_key(row['target']):
+                    raise Conflict(f"{row['name']} is already on {live_version} on the branch - "
+                                   f"re-plan it")
+                live_text, new_entry = render.bump_intent(live_text, row['name'], row['target'])
+                files['wizard.yaml'] = live_text
+
+                stack_rel = f"stacks/{row['name']}/stack.yml"
+                stack_text = repo.read(stack_rel)
+                if stack_text:
+                    image = render.image_ref(new_entry, settings.registry())
+                    bumped, did = render.bump_image(stack_text, render.service_of(new_entry), image)
+                    if did:
+                        files[stack_rel] = bumped
+
+                mirror = render.mirror_entry(new_entry)
+                if mirror:
+                    if mirror_doc is None:
+                        try:
+                            mirror_doc = json.loads(repo.read('mirror-images.json', '{"mirrors": []}') or '{}')
+                        except ValueError:
+                            mirror_doc = {'mirrors': []}
+                    rows = mirror_doc.setdefault('mirrors', [])
+                    for index, existing in enumerate(rows):
+                        if existing.get('name') == mirror['name']:
+                            rows[index] = mirror
+                            break
+                    else:
+                        rows.append(mirror)
+            if mirror_doc is not None:
+                files['mirror-images.json'] = json.dumps(mirror_doc, indent=2) + '\n'
+            for relpath, body in files.items():
+                repo.write(relpath, body)
+            return (bumps[0]['name'], list(files))
+
+        lines = '\n'.join(f"{r['name']}: {r['current']} -> {r['target']}" for r in bumps)
+        message = (f"estate: update {len(bumps)} service(s)\n\n{lines}\n\n"
+                   f"Moved by ailog from the Docker view. wizard.yaml, the stack images and "
+                   f"the mirror entries land in one commit so mirror.yml and ship.yml see "
+                   f"the same versions.")
+        result = repo.apply(edit, message)
+        changed = result.get('changed') or []
+        if changed:
+            sink.step(f"commit {len(bumps)} service(s)", ok=True, detail=', '.join(changed))
+        else:
+            sink.step('nothing to commit', ok=True, detail='the estate already matches')
+        sink.progress(24)
+        for row in bumps:
+            results.append({**row, 'action': 'bump',
+                            'up_to_date': bool(row.get('up_to_date'))})
+        out['sha'] = result.get('head') or ''
+
+        if changed:
+            forge = forge_mod.Forge()
+            sha = result['head']
+            if 'mirror-images.json' in changed:
+                sink.step('mirror into zot', detail=f'waiting for {MIRROR_WF.split("/")[-1]}')
+                run = forge.find_run(MIRROR_WF, sha=sha, timeout=PULL_TIMEOUT)
+                if run is None:
+                    raise EstateError(f'{MIRROR_WF.split("/")[-1]} did not start for {sha[:8]} - '
+                                      f'the push to {settings.work_branch()} may not have triggered CI')
+                ok, status = _watch_run(forge, run, sink, base=24, span=14)
+                if not ok:
+                    raise EstateError(f'the mirror run failed ({status}) - zot does not have '
+                                      f'all the images, so the stacks would not deploy')
+            sink.progress(40)
+
+            title = (f"estate: update {len(bumps)} service(s)" if len(bumps) > 1
+                     else f"{bumps[0]['name']}: {bumps[0]['current']} -> {bumps[0]['target']}")
+            table = '\n'.join(f"| `{r['name']}` | `{r['current']}` | `{r['target']}` |" for r in bumps)
+            body = ("Opened by ailog after an update was requested from the Fleet panel.\n\n"
+                    "| service | from | to |\n| --- | --- | --- |\n" + table +
+                    "\n\nMerging this makes ship.yml build, mirror and deploy only the stacks "
+                    "whose files changed in this commit.")
+            shipped = _ship(forge, sink, sha, title, body, base=40, span=45)
+            out['pr'] = (shipped['pr'] or {}).get('number')
+            out['pr_url'] = (shipped['pr'] or {}).get('html_url')
+            out['run'] = (shipped['run'] or {}).get('id')
+            out['run_url'] = (shipped['run'] or {}).get('html_url')
+            out['sha'] = shipped['merged'].get('sha') or sha
+            for row in results:
+                row['pr'] = out['pr']
+                row['run'] = out['run']
+
+    # ---- phase 2: rebuilds, one at a time (each is its own build gate) -----
+    if builds:
+        sink.step(f"rebuild {len(builds)} app(s)",
+                  detail=', '.join(row['name'] for row in builds))
+        for index, row in enumerate(builds):
+            live_entry = render.find_service(
+                render.load_intent(repo.read('wizard.yaml')), row['name'])
+            if live_entry is None:
+                raise EstateError(f"{row['name']} is no longer in wizard.yaml")
+            sink.step(f"rebuild {row['name']}")
+            part = ScaleSink(sink, 85, 98)
+            try:
+                built = _perform_build(repo, live_entry, row['name'], part)
+            except EstateError as exc:
+                build_row = next((r for r in results if r['name'] == row['name']), None)
+                if build_row is None:
+                    results.append({'name': row['name'], 'action': 'rebuild',
+                                    'error': settings.redact(str(exc))})
+                else:
+                    build_row['error'] = settings.redact(str(exc))
+                raise
+            results.append({**built, 'action': 'rebuild'})
+
+    # ---- phase 3: reclaim the images we just moved off ---------------------
+    out['pruned'] = _prune_registry(sink)
+    out['up_to_date'] = (not builds and not changed and bool(results)
+                         and all(row.get('up_to_date') for row in results))
+    out['updated'] = sum(1 for row in results if row.get('action') == 'bump'
+                         and not row.get('up_to_date'))
+    out['rebuilt'] = sum(1 for row in results if row.get('action') == 'rebuild')
+    sink.progress(100)
+    return out
+
+
 def _perform_build(repo: Repo, entry: dict, name: str, sink: Sink, version: str = '') -> dict:
     """Rebuild apps/<name> through CI, then pin the tag CI produced.
 
@@ -747,14 +1123,14 @@ def summary_title(pr: dict) -> str:
 # background jobs (the dialog polls these)
 # --------------------------------------------------------------------------
 
-def _worker(app, job_id: str, name: str, version: str) -> None:
+def _worker(app, job_id: str, runner) -> None:
     sink = JobSink(job_id)
     try:
         if app is not None:
             with app.app_context():
-                result = perform(name, sink, version)
+                result = runner(sink)
         else:
-            result = perform(name, sink, version)
+            result = runner(sink)
         with _jobs_lock:
             job = _jobs.get(job_id)
             if job is not None:
@@ -775,19 +1151,35 @@ def _worker(app, job_id: str, name: str, version: str) -> None:
                 job['label'] = job.get('label') or 'finished'
 
 
-def start(app, name: str, version: str = '') -> dict:
-    if not settings.enabled():
-        raise EstateError('the estate pipeline is disabled on this server '
-                          '(AILOG_ALLOW_ESTATE=off)')
+def running() -> dict | None:
+    """The job in flight, if any.
+
+    The pipeline is serial: two merges racing on one branch is how a bump gets
+    lost, so the UI is told to wait rather than queueing a second run.
+    """
+    now = time.time()
+    with _jobs_lock:
+        for found in _jobs.values():
+            if found.get('status') == 'running':
+                snapshot = dict(found)
+                snapshot['steps'] = [dict(step) for step in found['steps']]
+                snapshot['output'] = list(found['output'])
+                snapshot['elapsed'] = round(now - snapshot['started'], 1)
+                return snapshot
+    return None
+
+
+def _new_job(kind: str, label: str, names: list[str]) -> str:
     _prune()
     job_id = uuid.uuid4().hex[:12]
     with _jobs_lock:
         _jobs[job_id] = {
             'id': job_id,
-            'kind': 'estate',
-            'name': name,
+            'kind': kind,
+            'name': names[0] if len(names) == 1 else f'{len(names)} services',
+            'names': list(names),
             'status': 'running',
-            'label': 'queued',
+            'label': label,
             'progress': 0.0,
             'steps': [],
             'output': [],
@@ -796,10 +1188,34 @@ def start(app, name: str, version: str = '') -> dict:
             'started': time.time(),
             'finished': 0.0,
         }
-    threading.Thread(target=_worker, args=(app, job_id, name, version),
+    return job_id
+
+
+def start(app, name: str, version: str = '') -> dict:
+    if not settings.enabled():
+        raise EstateError('the estate pipeline is disabled on this server '
+                          '(AILOG_ALLOW_ESTATE=off)')
+    job_id = _new_job('estate', 'queued', [name])
+    threading.Thread(target=_worker, args=(app, job_id, lambda sink: perform(name, sink, version)),
                      name=f'estate-{job_id}', daemon=True).start()
     return job(job_id)
 
 
-__all__ = ['EstateError', 'Conflict', 'GitError', 'LinkedSink', 'JobSink', 'Sink',
-           'perform', 'plan', 'start', 'job', 'clear', 'MIRROR_WF', 'SHIP_WF']
+def start_many(app, items) -> dict:
+    """Start one batch job for several services. Caller checks ``running()``."""
+    rows = [row for row in (items or []) if str((row or {}).get('name') or '').strip()]
+    if not rows:
+        raise EstateError('nothing selected')
+    if not settings.enabled():
+        raise EstateError('the estate pipeline is disabled on this server '
+                          '(AILOG_ALLOW_ESTATE=off)')
+    names = [str(row.get('name')).strip() for row in rows]
+    job_id = _new_job('batch', 'queued', names)
+    threading.Thread(target=_worker, args=(app, job_id, lambda sink: perform_many(rows, sink)),
+                     name=f'estate-{job_id}', daemon=True).start()
+    return job(job_id)
+
+
+__all__ = ['EstateError', 'Conflict', 'GitError', 'LinkedSink', 'JobSink', 'ScaleSink',
+           'Sink', 'perform', 'perform_many', 'plan', 'plan_many', 'plan_one',
+           'start', 'start_many', 'running', 'job', 'clear', 'MIRROR_WF', 'SHIP_WF']

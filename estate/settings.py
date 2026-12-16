@@ -99,6 +99,22 @@ def token() -> str:
             or _env('AILOG_ESTATE_TOKEN'))
 
 
+def web_url() -> str:
+    """The forge's web root, for links the UI shows (runs, PRs, actions)."""
+    url = repo_url()
+    for suffix in ('.git', '/'):
+        if url.endswith(suffix):
+            url = url[: -len(suffix)]
+    scheme, _, rest = url.partition('://')
+    host = rest.split('/', 1)[0]
+    return f'{scheme}://{host}'
+
+
+def actions_url() -> str:
+    """The Gitea Actions page for the estate repo."""
+    return f'{web_url()}/{owner()}/{name()}/actions'
+
+
 def authed_url() -> str:
     """The clone URL with the token inline.
 

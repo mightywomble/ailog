@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="/static/css/shell.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/ui.css?v={{ app_version }}">
     <link rel="stylesheet" href="/static/css/interfaces.css?v={{ app_version }}">
+    <link rel="stylesheet" href="/static/css/fleet-panel.css?v={{ app_version }}">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     <!-- Apply the saved theme before first paint (theme.js re-applies later). -->
     <script>
@@ -377,6 +378,7 @@
                 </div>
             </div>
         </div>
+        {% include "partials/fleet-panel.html" %}
         <!-- Phone / unfolded Fold: the card-first screen. Every host is a tile
              whose >_ opens the SSH terminal full screen; tapping the tile body
              opens a slim detail sheet. Desktop never shows this view. -->
@@ -700,6 +702,8 @@
 
     {% include "partials/update-modal.html" %}
 
+    {% include "partials/fleet-update-modal.html" %}
+
     {% include "partials/activity-strip.html" %}
 
     <nav id="mobile-tabbar" class="mobile-tabbar" aria-label="Primary">
@@ -710,6 +714,10 @@
         <button type="button" data-tab="logs">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h12M4 18h8"/></svg>
             <span>Logs</span>
+        </button>
+        <button type="button" data-tab="fleet">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v9m8-4.5l-8 4.5-8-4.5"/></svg>
+            <span>Fleet</span>
         </button>
         <button type="button" data-tab="hosts">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
@@ -762,19 +770,7 @@
 <!-- Docker monitoring, embedded in a modal instead of navigating away.
      Deliberately large: this is a chart-heavy dashboard, not a dialog. The
      iframe is unloaded on close so its EventSource and timers stop. -->
-<!-- Server report history for the selected host, embedded like the Docker page -->
-<div id="reportsModal" class="app-modal hidden">
-  <div class="app-modal-panel app-modal-xl">
-    <div class="app-modal-head">
-      <div class="app-modal-title"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-sky-400"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 9.414V19a2 2 0 01-2 2z"/></svg>
-        <span id="reportsModalTitle" class="truncate">Reports</span>
-      </div>
-      <button id="reportsModalClose" type="button" class="app-modal-close" data-modal-close>Close</button>
-    </div>
-    <iframe id="reportsModalFrame" class="flex-1 w-full"
-            src="about:blank" referrerpolicy="no-referrer" title="Server reports"></iframe>
-  </div>
-</div>
+{% include "partials/reports-modal.html" %}
 
     {% include "partials/estate-modal.html" %}
 
@@ -782,18 +778,7 @@
 
 {% include "partials/wizard-modal.html" %}
 
-<div id="dockerModal" class="app-modal hidden">
-  <div class="app-modal-panel app-modal-xl">
-    <div class="app-modal-head">
-      <div class="app-modal-title"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-sky-400"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 10V6h4v4m-4 0v10h10V10M3 10l2-4h4l2 4"/></svg>
-        <span id="dockerModalTitle" class="truncate">Docker</span>
-      </div>
-      <button id="dockerModalClose" type="button" class="app-modal-close" data-modal-close>Close</button>
-    </div>
-    <iframe id="dockerModalFrame" class="flex-1 w-full"
-            src="about:blank" referrerpolicy="no-referrer" title="Docker monitoring"></iframe>
-  </div>
-</div>
+{% include "partials/docker-modal.html" %}
 
 </body>
 </html>

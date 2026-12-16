@@ -118,19 +118,85 @@ def api_service(name):
         return _fail(exc)
 
 
+def _in_flight_payload(job) -> dict:
+    return {
+        'id': job.get('id'),
+        'names': job.get('names') or ([job.get('name')] if job.get('name') else []),
+        'label': job.get('label') or '',
+        'kind': job.get('kind') or 'estate',
+        'elapsed': job.get('elapsed') or 0,
+        'progress': job.get('progress') or 0,
+    }
+
+
+@estate_bp.get('/api/estate/in-flight')
+def api_in_flight():
+    """Is an update already running? The Fleet dialog asks before it offers one."""
+    job = estupdate.running()
+    return jsonify({
+        'success': True,
+        'running': bool(job),
+        'job': _in_flight_payload(job) if job else None,
+        'actions_url': settings.actions_url(),
+        'mode': settings.mode(),
+        'enabled': settings.enabled(),
+        'dry_run': settings.dry_run(),
+    })
+
+
+@estate_bp.post('/api/estate/plan')
+def api_plan():
+    """Plans for a whole selection: versions, candidates, the files it touches."""
+    body = request.get_json(silent=True) or {}
+    items = body.get('items')
+    if not items:
+        name = str(body.get('name') or '').strip()
+        if not name:
+            return _fail('items or name is required', 400)
+        items = [{'name': name, 'version': body.get('version') or ''}]
+    try:
+        return jsonify({'success': True, **estupdate.plan_many(items)})
+    except Exception as exc:                      # noqa: BLE001 - shown in the dialog
+        return _fail(exc)
+
+
 @estate_bp.post('/api/estate/update')
 def api_update():
+    """Start the pipeline: one service, or a whole selection in one commit."""
     body = request.get_json(silent=True) or {}
+    items = body.get('items')
     name = str(body.get('name') or '').strip()
     version = str(body.get('version') or '').strip()
-    if not name:
-        return _fail('a service name is required', 400)
+    if items is not None:
+        items = [{'name': str((row or {}).get('name') or '').strip(),
+                  'version': str((row or {}).get('version') or '').strip()}
+                 for row in items if str((row or {}).get('name') or '').strip()]
+    elif name:
+        items = [{'name': name, 'version': version}]
+    else:
+        return _fail('a service name (or items) is required', 400)
+    if not items:
+        return _fail('nothing to update', 400)
     if not body.get('confirm'):
         return _fail('confirmation is required: the dialog must show the plan first', 400)
     if not settings.enabled():
         return _fail('the estate pipeline is disabled on this server (AILOG_ALLOW_ESTATE=off)', 403)
+
+    # One run at a time: a second merge racing the first is how a bump is lost.
+    busy = estupdate.running()
+    if busy:
+        payload = {
+            'success': False,
+            'error': 'an update is already in flight',
+            'in_flight': _in_flight_payload(busy),
+            'actions_url': settings.actions_url(),
+        }
+        return jsonify(payload), 409
+
     try:
-        started = estupdate.start(current_app._get_current_object(), name, version)
+        app = current_app._get_current_object()
+        started = (estupdate.start_many(app, items) if len(items) > 1 or body.get('items') is not None
+                   else estupdate.start(app, items[0]['name'], items[0]['version']))
     except Exception as exc:                      # noqa: BLE001 - shown in the UI
         return _fail(exc)
     return jsonify({'success': True, 'job': started})
