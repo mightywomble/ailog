@@ -72,6 +72,16 @@ pin are plain swarm services. Which shape each host uses, and why the button is
 greyed out on the ones that are neither, is in
 [docs/fleet.md](docs/fleet.md).
 
+## Decommissioned
+
+Six stacks were taken off the swarm on 2026-12-18 - `ailog`, `ingest`,
+`anythingllm`, `dozzle`, `netbox`, `netbox-mcp` - and their services, data
+directories, mirror entries and stack files were removed in the same commit.
+Container logs and image updates now live in docker-mgmt (also reachable over
+MCP through `metamcp.safehomelan.com`). What was deleted, what was deliberately
+left behind (zot images, build contexts, secrets, NPM hosts) and how to roll any
+of it back is in [docs/decommissioned.md](docs/decommissioned.md).
+
 ## Wizard
 
 https://wizard.safehomelan.com — `apps/homelab-wizard`. Nine stages: source →

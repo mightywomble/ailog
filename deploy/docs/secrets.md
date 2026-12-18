@@ -66,6 +66,11 @@ depends on it.
 | 8 | netbox-mcp | `netbox_mcp_token`, `netbox_mcp_auth_token` | ✅ upstream `netbox-mcp-server` reads `NETBOX_TOKEN` and `MCP_AUTH_TOKEN` from the environment only, so the stack `command` exports both from `/run/secrets` and execs the server. The NetBox token is a v2 (`nbt_...`) read-only token on `svc-netbox-mcp`; the auth token is the bearer the MCP itself demands (MetaMCP sends it as `bearerToken`) |
 | — | vikunja | three | ❌ **blocked - see below** |
 
+`ingest` (2), `ailog` (6) and `netbox-mcp` (8) were decommissioned on 2026-12-18
+([decommissioned.md](decommissioned.md)): the secrets are still defined but
+nothing reads them, so they can go. Row 1's `metamcp_api_key` stays - `status`
+still uses it.
+
 ## The one that cannot be moved yet: vikunja
 
 `zot.safehomelan.com/vikunja:2.7.1` is a mirrored upstream image built from
