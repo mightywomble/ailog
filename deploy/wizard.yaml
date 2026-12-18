@@ -29,28 +29,8 @@ defaults:
     - 8999
 reserved_ports:
   '8089': retired metamcp_router (tombstone)
-  '5001': ailog
+  '5001': retired ailog (tombstone)
 services:
-- name: ailog
-  kind: build
-  release: manual
-  service: ailog
-  image: zot.safehomelan.com/ailog:v3.29.9
-  repo: ailog
-  version: v3.29.9
-  source: ''
-  ports:
-  - host: 5001
-    container: 5001
-    mode: ingress
-  url: ailog.safehomelan.com
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/ailog
-    container: /var/lib/ailog
-  env_count: 4
-  companions:
-  - ailog-mcp
 - name: anchor
   kind: mirror
   service: anchor
@@ -71,26 +51,6 @@ services:
   companions: []
   env: {}
   healthcheck: ''
-- name: anythingllm
-  kind: mirror
-  service: anythingllm
-  image: zot.safehomelan.com/anythingllm:1.18.0
-  repo: anythingllm
-  version: 1.21.0
-  source: docker.io/mintplexlabs/anythingllm:1.21.0
-  ports:
-  - host: 3005
-    container: 3001
-    mode: ingress
-  url: anything.safehomelan.com
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/anythingllm/storage
-    container: /app/server/storage
-  - host: /opt/docker/data/anythingllm/storage/.env
-    container: /app/server/.env
-  env_count: 2
-  companions: []
 - name: cloudflared
   kind: mirror
   service: cloudflared
@@ -103,26 +63,6 @@ services:
   replicas: 2
   volumes: []
   env_count: 0
-  companions: []
-- name: dozzle
-  kind: mirror
-  service: dozzle
-  image: zot.safehomelan.com/dozzle:v11.4.0
-  repo: dozzle
-  version: v11.6.3
-  source: docker.io/amir20/dozzle:v11.6.3
-  ports:
-  - host: 8083
-    container: 8080
-    mode: host
-  url: null
-  replicas: 1
-  volumes:
-  - host: /var/run/docker.sock
-    container: /var/run/docker.sock
-  - host: dozzle-data
-    container: /data
-  env_count: 2
   companions: []
 - name: freshrss
   kind: mirror
@@ -195,24 +135,6 @@ services:
   - host: /opt/docker/data/huntly
     container: /data
   env_count: 2
-  companions: []
-- name: ingest
-  kind: build
-  service: ingest
-  image: zot.safehomelan.com/ingest:${IMAGE_TAG:-build-681}
-  repo: ingest
-  version: build-681
-  source: ''
-  ports:
-  - host: 8093
-    container: 8080
-    mode: ingress
-  url: ingest.safehomelan.com
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/ingest
-    container: /data
-  env_count: 15
   companions: []
 - name: langlearn
   kind: mirror
@@ -381,52 +303,6 @@ services:
   url: wizard.safehomelan.com
   env: {}
   image: zot.safehomelan.com/homelab-wizard:${IMAGE_TAG:-build-681}
-  source: ''
-  env_count: 8
-  companions: []
-- name: netbox
-  kind: mirror
-  repo: netbox
-  version: v4.7.7
-  service: netbox
-  ports:
-  - host: 8096
-    container: 8080
-    mode: host
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/netbox/media
-    container: /opt/netbox/netbox/media
-  - host: /opt/docker/data/netbox/reports
-    container: /opt/netbox/netbox/reports
-  - host: /opt/docker/data/netbox/scripts
-    container: /opt/netbox/netbox/scripts
-  url: cmdb.safehomelan.com
-  env: {}
-  image: zot.safehomelan.com/netbox:v4.7.5-5.1.1
-  source: docker.io/netboxcommunity/netbox:v4.7.7
-  env_count: 24
-  companions:
-  - netbox-worker
-  - postgres
-  - redis
-  - redis-cache
-- name: netbox-mcp
-  kind: build
-  repo: netbox-mcp
-  version: build-624
-  service: netbox-mcp
-  ports:
-  - host: 8299
-    container: 8000
-    mode: host
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/netbox-mcp
-    container: /data
-  url: mcp.netbox.safehomelan.com
-  env: {}
-  image: zot.safehomelan.com/netbox-mcp:${IMAGE_TAG:-build-624}
   source: ''
   env_count: 8
   companions: []

@@ -38,10 +38,6 @@
       "source": "ghcr.io/zhfahim/anchor:0.18.1"
     },
     {
-      "name": "anythingllm",
-      "source": "docker.io/mintplexlabs/anythingllm:1.21.0"
-    },
-    {
       "name": "langlearn",
       "source": "docker.io/mightywomble/langlearn:1.0"
     },
@@ -52,10 +48,6 @@
     {
       "name": "cloudflared",
       "source": "docker.io/cloudflare/cloudflared:2026.12.0"
-    },
-    {
-      "name": "dozzle",
-      "source": "docker.io/amir20/dozzle:v11.6.3"
     },
     {
       "name": "vikunja",
@@ -92,10 +84,6 @@
     {
       "name": "valkey",
       "source": "docker.io/valkey/valkey:9"
-    },
-    {
-      "name": "netbox",
-      "source": "docker.io/netboxcommunity/netbox:v4.7.7"
     }
   ]
 }
