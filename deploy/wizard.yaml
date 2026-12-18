@@ -414,7 +414,7 @@ services:
 - name: netbox-mcp
   kind: build
   repo: netbox-mcp
-  version: build-624
+  version: build-787
   service: netbox-mcp
   ports:
   - host: 8299
@@ -426,7 +426,7 @@ services:
     container: /data
   url: mcp.netbox.safehomelan.com
   env: {}
-  image: zot.safehomelan.com/netbox-mcp:${IMAGE_TAG:-build-624}
+  image: zot.safehomelan.com/netbox-mcp:${IMAGE_TAG:-build-787}
   source: ''
   env_count: 8
   companions: []
