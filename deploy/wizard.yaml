@@ -29,6 +29,7 @@ defaults:
     - 8999
 reserved_ports:
   '8089': retired metamcp_router (tombstone)
+  '8094': retired status (tombstone)
   '5001': retired ailog (tombstone)
 services:
 - name: anchor
@@ -210,24 +211,6 @@ services:
   - database
   - guacd
   - redis
-- name: status
-  kind: build
-  service: status
-  image: zot.safehomelan.com/status:${IMAGE_TAG:-build-681}
-  repo: status
-  version: build-681
-  source: ''
-  ports:
-  - host: 8094
-    container: 8080
-    mode: ingress
-  url: status.safehomelan.com
-  replicas: 1
-  volumes:
-  - host: /opt/docker/data/status
-    container: /data
-  env_count: 8
-  companions: []
 - name: termix
   kind: mirror
   service: termix
