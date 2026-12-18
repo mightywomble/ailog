@@ -5,7 +5,7 @@ record the estate's `deploy/` tree no longer keeps: a stack file that is deleted
 stops being a description of the running thing, and "what happened to netbox?"
 should not need a `git log` archaeology session.
 
-## 2026-12-18 - six stacks removed
+## 2026-12-18 - seven stacks removed
 
 | stack | services removed | data |
 |-------|------------------|------|
@@ -15,17 +15,31 @@ should not need a `git log` archaeology session.
 | `dozzle` | `dozzle_dozzle` (global, 5/5) | volume `dozzle_dozzle-data` deleted |
 | `netbox` | `netbox_netbox`, `netbox_netbox-worker`, `netbox_postgres`, `netbox_redis`, `netbox_redis-cache` | `/opt/docker/data/netbox` deleted |
 | `netbox-mcp` | `netbox-mcp_netbox-mcp` | `/opt/docker/data/netbox-mcp` **not** deleted (see below) |
+| `status` | `status_status` | `/opt/docker/data/status` **not** deleted (273M `status.db`, see below) |
 
-All six were removed with `docker stack rm`; their overlay networks went with
+All seven were removed with `docker stack rm`; their overlay networks went with
 them. `/opt/docker/data` is one NFS share mounted on every node, so each data
 directory removed once is gone everywhere.
 
-The estate was changed to match, in the same commit: the six services are out of
-`wizard.yaml`, their `stacks/<name>/` directories are gone, and `anythingllm`,
+The estate was changed to match, in the same commit: the seven services are out
+of `wizard.yaml`, their `stacks/<name>/` directories are gone, and `anythingllm`,
 `dozzle` and `netbox` are out of `mirror-images.json`. `ship.yml` skips a stack
 whose directory no longer exists, so nothing is redeployed by the removal.
-`'5001'` is now a tombstone in `reserved_ports`, the same way `'8089'` records
-the retired metamcp router.
+`'5001'` and `'8094'` are now tombstones in `reserved_ports`, the same way
+`'8089'` records the retired metamcp router.
+
+`status.safehomelan.com` also lost its **NPM proxy host** (id 77: the row is
+soft-deleted, `nginx/proxy_host/77.conf` is gone, `nginx -t` passed and nginx was
+reloaded) and its **Pi-hole record** (`dns.hosts` went from 48 to 47 entries).
+
+That second one had a trap worth remembering. After the record was removed from
+`pihole.toml` the name still resolved, authoritatively and with TTL 0, through a
+container restart - because `custom.list.bak-20261213` had been left inside
+`/etc/pihole/hosts/`, and dnsmasq reads *every* file in that directory, not just
+`custom.list`. The backup is now one level up, in
+`/DATA/AppData/big-bear-pihole/etc/`. **Do not leave backups in
+`/etc/pihole/hosts/`** - until it was moved, deleting the live record changed
+nothing.
 
 ### Why
 
@@ -40,6 +54,9 @@ the retired metamcp router.
   (`deploy/estate/estate.json`, refreshed by `scripts/sync_estate.py`).
 - **anythingllm** and **netbox** were applications that had stopped being used;
   netbox's MCP server went with it, because it existed only to expose netbox.
+- **status** was the uptime/metrics page. It was reached only through its own
+  proxy host, so the stack, that host, the DNS record and the `8094` binding all
+  went together; docker-mgmt's Hardware tab covers the same ground.
 
 Data was deleted on request. Nothing here is recoverable except from a backup of
 `/opt/docker/data`; the *configuration* (stack files, image pins, mirror
@@ -79,6 +96,9 @@ looking for a tool that is not in `tools/list`.
 
 - `/opt/docker/data/netbox-mcp` - the MCP server's own directory. The stack is
   gone, so it is orphaned; delete it whenever.
+- `/opt/docker/data/status` - 273M `status.db`, the uptime/metrics history the
+  status page collected. Kept because it is history rather than configuration;
+  delete it when the history is not wanted.
 - **Images in zot** - `zot.safehomelan.com/{ailog,ailog-mcp,anythingllm,dozzle,ingest,netbox,netbox-mcp}`
   are still in the registry. They are not pulled by anything now; zot's garbage
   collection reclaims them once they are untagged and out of retention.

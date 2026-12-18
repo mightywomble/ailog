@@ -74,9 +74,10 @@ greyed out on the ones that are neither, is in
 
 ## Decommissioned
 
-Six stacks were taken off the swarm on 2026-12-18 - `ailog`, `ingest`,
-`anythingllm`, `dozzle`, `netbox`, `netbox-mcp` - and their services, data
-directories, mirror entries and stack files were removed in the same commit.
+Seven stacks were taken off the swarm on 2026-12-18 - `ailog`, `ingest`,
+`anythingllm`, `dozzle`, `netbox`, `netbox-mcp`, `status` - and their services,
+stack files, mirror entries and (most of) their data directories were removed,
+along with the `status` proxy host and DNS record.
 Container logs and image updates now live in docker-mgmt (also reachable over
 MCP through `metamcp.safehomelan.com`). What was deleted, what was deliberately
 left behind (zot images, build contexts, secrets, NPM hosts) and how to roll any
