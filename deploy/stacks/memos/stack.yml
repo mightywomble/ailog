@@ -1,0 +1,65 @@
+# Memos (self-hosted lightweight notes / memo app) on the swarm.
+# Upstream: https://github.com/usememos/memos
+# Image mirrored into zot by the "Mirror upstream images to zot" workflow
+# (docker.io/neosmemo/memos:26.11.3, which is upstream :stable).
+#
+# Swarm adaptations:
+#  - This is a single-service stack: the upstream image ships with SQLite (no
+#    database sidecar) and stores everything under /var/opt/memos.
+#  - Data lives on the shared NFS mount (/opt/docker/data/memos/data) so the
+#    task keeps its state wherever it is rescheduled.
+#  - The administrator is bootstrapped from the declarative configuration file
+#    (26.10+]): /etc/memos/config/instance.json declares users/admin with the
+#    password read from the docker secret memos_admin_password. No browser
+#    first-run needed.
+#  - Published in host mode on one node only (pool w1), so the port exists on
+#    that node alone rather than on the routing mesh. A DOCKER-USER + INPUT
+#    rule on that node (deploy/stacks/memos/tailnet-only.sh) allows it from
+#    tailscale0 and loopback only - that is what "bind to tailscale" means for
+#    swarm, which cannot express a host_ip in a published port.
+#
+# Access: http://100.109.38.8:8200  (swarm-worker1 tailnet IP)
+# Port 8200 was free on every node (live ports: 3000, 3001, 3456, 4822, 8000,
+# 8001, 8080, 8081, 8082, 8090, 8091, 8095, 8097, 8098, 8199, 9000, 9443) and
+# sits in the wizard's tailnet band 8200-8999.
+services:
+  memos:
+    image: zot.safehomelan.com/memos:26.11.3
+    environment:
+      MEMOS_PORT: "5230"
+      MEMOS_INSTANCE_URL: "http://100.109.38.8:8200"
+      TZ: "Europe/London"
+    secrets:
+      - memos_admin_password
+    volumes:
+      - type: bind
+        source: /opt/docker/data/memos/data
+        target: /var/opt/memos
+      - type: bind
+        source: /opt/docker/data/memos/config
+        target: /etc/memos/config
+        read_only: true
+    ports:
+      - target: 5230
+        published: 8200
+        protocol: tcp
+        mode: host
+    healthcheck:
+      # busybox wget is in the alpine base image; the SPA at / answers 200
+      # (or a redirect, which busybox wget follows) once the server is up.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5230/ || exit 1"]
+      start_period: 30s
+      timeout: 5s
+      interval: 15s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.pool == w1
+      restart_policy:
+        condition: any
+
+secrets:
+  memos_admin_password:
+    external: true
