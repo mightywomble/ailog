@@ -96,6 +96,10 @@
     {
       "name": "netbox",
       "source": "docker.io/netboxcommunity/netbox:v4.7.7"
+    },
+    {
+      "name": "memos",
+      "source": "docker.io/neosmemo/memos:26.11.3"
     }
   ]
 }
