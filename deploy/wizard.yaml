@@ -430,3 +430,24 @@ services:
   source: ''
   env_count: 8
   companions: []
+- name: memos
+  kind: mirror
+  repo: memos
+  version: 26.11.3
+  service: memos
+  ports:
+  - host: 8200
+    container: 5230
+    mode: host
+  replicas: 1
+  volumes:
+  - host: /opt/docker/data/memos/data
+    container: /var/opt/memos
+  - host: /opt/docker/data/memos/config
+    container: /etc/memos/config
+  url: ''
+  env: {}
+  image: zot.safehomelan.com/memos:26.11.3
+  source: docker.io/neosmemo/memos:26.11.3
+  env_count: 3
+  companions: []
