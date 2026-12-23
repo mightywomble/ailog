@@ -65,9 +65,11 @@ apply() {
   done
 
   # order matters: loopback, then the tailnet, then drop everything else
+  # Insert in reverse order at position 1 so interleaving with other
+  # *-tailnet-fw scripts at boot can never leave a DROP above our ACCEPTs.
+  iptables -I DOCKER-USER 1 -p tcp -m conntrack --ctorigdstport "$PORT" -j DROP
+  iptables -I DOCKER-USER 1 -i tailscale0 -p tcp -m conntrack --ctorigdstport "$PORT" -j RETURN
   iptables -I DOCKER-USER 1 -i lo -p tcp -m conntrack --ctorigdstport "$PORT" -j RETURN
-  iptables -I DOCKER-USER 2 -i tailscale0 -p tcp -m conntrack --ctorigdstport "$PORT" -j RETURN
-  iptables -I DOCKER-USER 3 -p tcp -m conntrack --ctorigdstport "$PORT" -j DROP
 
   # the docker-proxy path: host INPUT traffic on the published port
   while iptables -C INPUT -p tcp --dport "$PORT" -j DROP 2>/dev/null; do
@@ -80,9 +82,9 @@ apply() {
     iptables -D INPUT -i lo -p tcp --dport "$PORT" -j ACCEPT
   done
 
+  iptables -I INPUT 1 -p tcp --dport "$PORT" -j DROP
+  iptables -I INPUT 1 -i tailscale0 -p tcp --dport "$PORT" -j ACCEPT
   iptables -I INPUT 1 -i lo -p tcp --dport "$PORT" -j ACCEPT
-  iptables -I INPUT 2 -i tailscale0 -p tcp --dport "$PORT" -j ACCEPT
-  iptables -I INPUT 3 -p tcp --dport "$PORT" -j DROP
 
   echo "netbox port ${PORT}: tailscale0 + lo allowed, everything else dropped"
   iptables -S DOCKER-USER | head -5
@@ -100,7 +102,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=$SELF
 
 [Install]
@@ -117,7 +118,8 @@ Description=Re-assert the NetBox tailnet-only port rules
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=1min
+OnCalendar=*:0/1
+AccuracySec=5s
 Unit=netbox-tailnet-fw.service
 
 [Install]
