@@ -1,3 +1,5 @@
+> **DEPRECATED (2026-12-24):** swarm builds/deploys moved to `david/docker-mgmt`. See `DECOMMISSION.md`.
+
 # AGENTS.md
 
 This file provides guidance to WARP (warp.dev) when working with code in this repository.

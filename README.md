@@ -1,3 +1,10 @@
+> **DEPRECATED (2026-12-24): ailog is no longer the swarm build/deploy hub.**
+> Swarm builds, stack files, mirrors and deployments now live in
+> [`david/docker-mgmt`](https://git.safehomelan.com/david/docker-mgmt) (`deploy/` and
+> `.gitea/workflows/`). This repository stays active as the ailog application source (its
+> `docker/Dockerfile` is still used to build `ailog-mcp`), but its estate workflows were removed.
+> See [`DECOMMISSION.md`](DECOMMISSION.md).
+
 # Homelab Manager - Multi-Host Log Analysis Platform
 
 A comprehensive, modern web application for viewing and analyzing system logs from `/var/log`, `journalctl` and **Docker containers** across both **local** and **remote** servers, with live Docker/Swarm monitoring. This advanced platform combines real-time log viewing, powerful search capabilities, AI-powered analysis, and proactive alerting in a sleek, responsive interface designed for developers and system administrators.

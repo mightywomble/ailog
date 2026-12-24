@@ -362,11 +362,11 @@ function renderServer(server) {
     drawSpark(diskBox.querySelector('.m-spark'),
         [{ values: series.disk, color: SERIES_COLORS.disk }], { max: 100 });
 
-    const netBox = refs.metrics.net;
-    netBox.querySelector('.m-metric-val').textContent =
+    const netPanel = refs.metrics.net;
+    netPanel.querySelector('.m-metric-val').textContent =
         `↓${fmtRate(net.rx_bps)} ↑${fmtRate(net.tx_bps)}`;
-    netBox.querySelector('.m-metric-foot').textContent = `up ${fmtUptime(server.uptime)}`;
-    drawSpark(netBox.querySelector('.m-spark'), [
+    netPanel.querySelector('.m-metric-foot').textContent = `up ${fmtUptime(server.uptime)}`;
+    drawSpark(netPanel.querySelector('.m-spark'), [
         { values: series.rx, color: SERIES_COLORS.rx },
         { values: series.tx, color: SERIES_COLORS.tx, fill: false },
     ]);

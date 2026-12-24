@@ -1,8 +1,0 @@
-{
-  "requested_at": "2026-12-16T16:58:27Z",
-  "requested_by": "ailog (update from the Docker view)",
-  "app": "netbox-mcp",
-  "source": "https://github.com/netboxlabs/netbox-mcp-server.git",
-  "ref": "v1.2.2",
-  "replaces": "build-624"
-}
