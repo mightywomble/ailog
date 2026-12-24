@@ -1,0 +1,127 @@
+# Infisical (open-source secrets management platform) on the swarm.
+# Upstream: https://github.com/Infisical/infisical
+# Docker Compose reference:
+#   https://raw.githubusercontent.com/Infisical/infisical/main/docker-compose.prod.yml
+# Image mirrored into zot by the "Mirror upstream images to zot" workflow
+# (docker.io/infisical/infisical:v0.167.31).
+#
+# Swarm adaptations:
+#  - Upstream's docker-compose uses env_file and depends_on, which swarm
+#    ignores. All non-secret settings are inline here; every service has
+#    restart_policy: any so a cold start converges.
+#  - ENCRYPTION_KEY, AUTH_SECRET and the postgres password are docker secrets
+#    (external, created on the swarm manager). The image has no _FILE support
+#    for them, so the entrypoint wrapper exports them and then execs the
+#    upstream standalone entrypoint.
+#  - Postgres and Redis live on the shared NFS mount (/opt/docker/data/infisical)
+#    so the stack can reschedule and keep its state.
+#  - The web port is published in host mode on one node only (pool w1), so the
+#    port exists on that node alone rather than on the routing mesh. That node
+#    runs deploy/stacks/infisical/tailnet-only.sh, which allows 8300 from
+#    tailscale0 and loopback only - swarm cannot express a host_ip in a
+#    published port.
+#
+# Access: https://passwords.safehomelan.com (NPM -> http://100.109.38.8:8300)
+# Direct tailnet: http://100.109.38.8:8300
+# Port 8300 was free on every node (the wizard tailnet band is 8200-8999;
+# 8200 is memos, 8299 is netbox-mcp).
+#
+# First login: POST /api/v1/admin/signup creates the initial super admin and
+# organization; afterwards log in at https://passwords.safehomelan.com.
+services:
+  infisical:
+    image: zot.safehomelan.com/infisical:v0.167.31
+    environment:
+      NODE_ENV: "production"
+      SITE_URL: "https://passwords.safehomelan.com"
+      TELEMETRY_ENABLED: "false"
+      OTEL_TELEMETRY_COLLECTION_ENABLED: "false"
+      TZ: "Europe/London"
+    # The image's ENTRYPOINT is ./standalone-entrypoint.sh and it has no
+    # `_FILE` env support, so read the secrets and exec that same entrypoint.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        export ENCRYPTION_KEY="$$(cat /run/secrets/infisical_encryption_key)"
+        export AUTH_SECRET="$$(cat /run/secrets/infisical_auth_secret)"
+        export DB_CONNECTION_URI="postgres://infisical:$$(cat /run/secrets/infisical_db_password)@postgres:5432/infisical"
+        export REDIS_URL="redis://redis:6379"
+        exec ./standalone-entrypoint.sh
+    secrets:
+      - infisical_encryption_key
+      - infisical_auth_secret
+      - infisical_db_password
+    ports:
+      - target: 8080
+        published: 8300
+        protocol: tcp
+        mode: host
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      start_period: 180s
+      timeout: 5s
+      interval: 15s
+      retries: 8
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.pool == w1
+      restart_policy:
+        condition: any
+
+  postgres:
+    image: zot.safehomelan.com/postgres:17-alpine
+    environment:
+      POSTGRES_DB: "infisical"
+      POSTGRES_USER: "infisical"
+      POSTGRES_PASSWORD_FILE: "/run/secrets/infisical_db_password"
+    secrets:
+      - infisical_db_password
+    volumes:
+      - type: bind
+        source: /opt/docker/data/infisical/postgres
+        target: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infisical -d infisical"]
+      start_period: 20s
+      timeout: 5s
+      interval: 10s
+      retries: 7
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.pool == w1
+      restart_policy:
+        condition: any
+
+  redis:
+    image: zot.safehomelan.com/redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - type: bind
+        source: /opt/docker/data/infisical/redis
+        target: /data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      start_period: 10s
+      timeout: 3s
+      interval: 10s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.pool == w1
+      restart_policy:
+        condition: any
+
+secrets:
+  infisical_encryption_key:
+    external: true
+  infisical_auth_secret:
+    external: true
+  infisical_db_password:
+    external: true
