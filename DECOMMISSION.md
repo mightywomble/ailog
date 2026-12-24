@@ -8,7 +8,7 @@ builds.
 
 - `deploy/apps/`, `deploy/stacks/`, `deploy/wizard.yaml`, `deploy/mirror-images.json`,
   `deploy/compose/`, `deploy/docs/` and `deploy/tools/` were ported to `docker-mgmt/deploy/`.
-  NetBox assets (`netbox` and `netbox-mcp` stacks, `netbox-mcp` app) were dropped entirely.
+  The retired CMDB stacks and their MCP companion were dropped entirely.
 - The build/deploy workflows moved to `docker-mgmt/.gitea/workflows/`:
   `build.yml`, `mirror.yml`, `ship.yml`, `compose.yml` were ported, and a new `deploy.yml`
   backs the Deploy tab. Those four workflows were removed from this repository; `ci.yml`
@@ -25,9 +25,9 @@ builds.
 - `deploy/` is retained only as read-only legacy data for the still-running ailog app; it is no
   longer built, deployed or updated by CI. Make changes in `docker-mgmt`.
 
-## NetBox removal
+## Retired CMDB removal
 
-NetBox and netbox-mcp were removed from the estate: stack files, app, wizard/mirror entries,
-swarm stacks and secrets, `/opt/docker/data/netbox*` on all nodes, the manager's
-`netbox-agent` service/timer and `/opt/netbox-agent`, and any NPM/Pi-hole records (none
-existed). No NetBox references remain in the active repositories.
+The retired CMDB stack and its MCP companion were removed from the estate: stack files, app,
+wizard/mirror entries, swarm stacks and secrets, their data directories on all nodes, the
+manager's CMDB agent service/timer and agent install directory, and any NPM/Pi-hole records
+(none existed). No references remain in the active repositories.
