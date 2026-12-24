@@ -45,7 +45,7 @@ services:
       FRESHRSS_USER: |-
         --email david@davidfield.co.uk
         --language en
-        --password cf3gXdwVDrZPALCNAymq
+        --password ${FRESHRSS_USER_PASSWORD}
         --user david
     volumes:
       - type: bind

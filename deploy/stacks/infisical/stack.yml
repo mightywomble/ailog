@@ -24,7 +24,6 @@
 # Access: https://passwords.safehomelan.com (NPM -> http://100.109.38.8:8300)
 # Direct tailnet: http://100.109.38.8:8300
 # Port 8300 was free on every node (the wizard tailnet band is 8200-8999;
-# 8200 is memos, 8299 is netbox-mcp).
 #
 # First login: POST /api/v1/admin/signup creates the initial super admin and
 # organization; afterwards log in at https://passwords.safehomelan.com.
