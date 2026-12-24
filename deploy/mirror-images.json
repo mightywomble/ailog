@@ -100,6 +100,10 @@
     {
       "name": "memos",
       "source": "docker.io/neosmemo/memos:26.11.3"
+    },
+    {
+      "name": "infisical",
+      "source": "docker.io/infisical/infisical:v0.167.31"
     }
   ]
 }

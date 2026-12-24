@@ -451,3 +451,26 @@ services:
   source: docker.io/neosmemo/memos:26.11.3
   env_count: 3
   companions: []
+- name: infisical
+  kind: mirror
+  repo: infisical
+  version: v0.167.31
+  service: infisical
+  ports:
+  - host: 8300
+    container: 8080
+    mode: host
+  url: passwords.safehomelan.com
+  replicas: 1
+  volumes:
+  - host: /opt/docker/data/infisical/postgres
+    container: /var/lib/postgresql/data
+  - host: /opt/docker/data/infisical/redis
+    container: /data
+  env: {}
+  image: zot.safehomelan.com/infisical:v0.167.31
+  source: docker.io/infisical/infisical:v0.167.31
+  env_count: 7
+  companions:
+  - postgres
+  - redis
